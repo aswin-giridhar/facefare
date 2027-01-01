@@ -14,7 +14,7 @@ const REASONS: Record<number, string> = {
   5: "The owner's terms have expired",
   6: "The owner does not allow this kind of use",
   7: "The clip is longer than the owner allows",
-  8: "No paid seconds left",
+  8: "Not enough paid seconds left",
   9: "This clip has already been paid for",
   10: "Amount must be above zero",
   11: "The owner has not approved this video tool",
@@ -75,13 +75,13 @@ export class FaceFare {
     private readonly raw: Raw,
   ) {}
 
-  static async connect(contractId: string, keypair: Keypair): Promise<FaceFare> {
+  /** Leave out the key to read only. Reading needs no account. */
+  static async connect(contractId: string, keypair?: Keypair): Promise<FaceFare> {
     const client = await contract.Client.from<Raw>({
       contractId,
       rpcUrl: RPC_URL,
       networkPassphrase: PASSPHRASE,
-      publicKey: keypair.publicKey(),
-      ...contract.basicNodeSigner(keypair, PASSPHRASE),
+      ...(keypair && { publicKey: keypair.publicKey(), ...contract.basicNodeSigner(keypair, PASSPHRASE) }),
     });
     return new FaceFare(contractId, client as unknown as Raw);
   }

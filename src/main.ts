@@ -9,7 +9,7 @@ import { UNITS, contractUrl, formatXlm, txUrl } from "./lib/network";
 import { type Clip, type ToolKey, newToolKey, sha256 } from "./lib/receipt";
 import { STILL_SHOT, drawFrame, recordClip, still } from "./studio";
 
-/** At most this many of 64 bits may differ for a "similar" match. See README. */
+/** At most this many of 64 bits may differ for a "similar" match. */
 const SIMILAR = 6;
 const RECENT = 30;
 
@@ -48,11 +48,17 @@ function meter(seconds: number, rate: bigint, flag: string) {
   $("m-flag").textContent = flag;
 }
 
+/** The meter when nothing is being recorded or waiting for payment. */
+function showIdle(s: Session) {
+  if (!s.pending) meter(0, 0n, s.consent ? "For hire" : "Switched off");
+}
+
 function refresh() {
   const s = session;
   const on = (id: string, ok: unknown) => (button(id).disabled = busy || !ok);
   on("start", !s);
   on("list", s && s.face === null);
+  for (const i of document.querySelectorAll<HTMLInputElement>("#owner input")) i.disabled = !!s?.face;
   on("consent", s?.face);
   on("buy", s?.face && s.left === 0 && !s.pending);
   on("make", s?.permit && s.left > 0 && !s.pending);
@@ -110,6 +116,7 @@ async function start() {
       face: null, consent: true, permit: null, left: 0, rate: 0n, usage: "Ads", earned: 0n, pending: null,
     };
     button("start").hidden = true;
+    $("price").focus({ preventScroll: true });
     say("Ready. First, set your price and publish your terms.", "good");
   } catch (e) {
     say(`${e instanceof Error ? e.message : e}`, "bad");
@@ -125,6 +132,7 @@ $("owner").addEventListener("submit", (event) => {
   event.preventDefault();
   void step("Publishing your terms…", async (s) => {
     const allowed = [...document.querySelectorAll<HTMLInputElement>("input[name=use]:checked")].map((i) => i.value as UsageName);
+    if (!allowed.length) throw new Error("Tick at least one use before you publish.");
     const sent = await s.owner.app.listFace(s.owner.key.publicKey(), "Mira (fictional)", {
       pricePerSecond: BigInt(Math.round(number("price") * Number(UNITS))),
       maxClipSeconds: 15,
@@ -141,7 +149,7 @@ $("consent").addEventListener("click", () =>
   step("Updating your consent…", async (s) => {
     log(s.consent ? "Consent withdrawn." : "Consent restored.", await s.owner.app.setConsent(s.face!, !s.consent));
     s.consent = !s.consent;
-    meter(0, 0n, s.consent ? "For hire" : "Switched off");
+    showIdle(s);
     return s.consent ? "Your face is for hire again." : "Your face is off. Try making or paying for a clip: it will be refused.";
   }),
 );
@@ -167,6 +175,7 @@ $("make").addEventListener("click", () =>
     const refused = await s.buyer.app.whyRefused(s.permit!, seconds);
     if (refused) throw new Error(`The tool will not make this clip. ${refused}.`);
     $("download").hidden = true;
+    $("save-receipt").hidden = true;
     say("Allowed. Recording…");
     const file = await recordClip(stage, s.usage, seconds, (t) => meter(t, s.rate, "Running"));
     meter(seconds, s.rate, "To pay");
@@ -179,20 +188,18 @@ $("make").addEventListener("click", () =>
 $("pay").addEventListener("click", () =>
   step("Paying the face owner…", async (s) => {
     const { clip, file, signature } = s.pending!;
-    const id = log(`Receipt paid for a ${clip.seconds} second clip.`, await s.buyer.app.settle(s.permit!, clip, signature));
-    const receipt = await s.buyer.app.receipt(id);
-    if (!receipt) throw new Error("Paid, but the receipt is not visible yet. Wait a moment and reload.");
+    const sent = await s.buyer.app.settle(s.permit!, clip, signature);
+    const id = log(`Receipt paid for a ${clip.seconds} second clip.`, sent);
+    // Paid. Hand the clip over before anything else can fail.
+    const paid = s.rate * BigInt(clip.seconds);
     s.pending = null;
-    s.left = (await s.buyer.app.permit(s.permit!)).secondsLeft;
-    s.earned += receipt.paid;
-    const link = $<HTMLAnchorElement>("download");
-    URL.revokeObjectURL(link.href);
-    link.href = URL.createObjectURL(file);
-    link.download = `facefare-clip-${id}.${file.type.includes("mp4") ? "mp4" : "webm"}`;
-    link.hidden = false;
+    s.left -= clip.seconds;
+    s.earned += paid;
+    offer("download", `facefare-clip-${id}.${file.type.includes("mp4") ? "mp4" : "webm"}`, file);
+    offer("save-receipt", `facefare-receipt-${id}.json`, receiptFile(id, clip, s, paid, sent.hash));
     meter(clip.seconds, s.rate, "Paid");
-    await loadReceipts();
-    return `Paid ${formatXlm(receipt.paid)} XLM. Save the clip, then drop it into the checker.`;
+    loadReceipts().catch(() => undefined);
+    return `Paid ${formatXlm(paid)} XLM. Save the clip, then choose it in the checker below.`;
   }),
 );
 
@@ -200,6 +207,7 @@ $("refund").addEventListener("click", () =>
   step("Refunding unused seconds…", async (s) => {
     const back = log("Unused seconds refunded.", await s.buyer.app.refund(s.permit!));
     Object.assign(s, { left: 0, permit: null, pending: null });
+    showIdle(s);
     return `${formatXlm(back)} XLM came back to the video maker.`;
   }),
 );
@@ -207,7 +215,7 @@ $("refund").addEventListener("click", () =>
 // ---- Public ledger and checker: these work before any account exists --------
 
 let readerApp: Promise<FaceFare> | null = null;
-const reader = () => (readerApp ??= newFundedKey().then((k) => FaceFare.connect(deployment.contractId, k)));
+const reader = () => (readerApp ??= FaceFare.connect(deployment.contractId));
 
 async function loadReceipts() {
   const list = $("receipts");
@@ -232,11 +240,58 @@ async function loadReceipts() {
 }
 
 const receiptLine = (r: Receipt) =>
-  `receipt #${r.id}: ${r.clip.seconds} seconds for ${r.usage.toLowerCase()}, ${formatXlm(r.paid)} XLM paid to face ${r.face}.`;
+  `receipt #${r.id}: ${r.clip.seconds} seconds for ${r.usage.toLowerCase()}, ${formatXlm(r.paid)} XLM.`;
 
-$("file").addEventListener("change", async () => {
+/** Anyone can list a face, so always show who was paid, and where consent stands now. */
+async function background(r: Receipt): Promise<string> {
+  const face = await (await reader()).face(r.face);
+  const day = new Date(r.at * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
+  const now = !face.active
+    ? "Consent is switched off now, but it was on when this clip was paid for."
+    : face.expiresAt * 1000 <= Date.now()
+      ? "The terms have since expired."
+      : "The face is still for hire.";
+  return ` Paid on ${day} to ${face.owner.slice(0, 6)}…${face.owner.slice(-4)}, who listed face ${r.face} as "${face.label}". ${now} FaceFare has not checked that they own this face.`;
+}
+
+/** A receipt the video maker can keep next to the clip. */
+function receiptFile(id: number, clip: Clip, s: Session, paid: bigint, tx: string): Blob {
+  const receipt = {
+    notice: `AI-generated. Licensed likeness, FaceFare receipt #${id}.`,
+    network: deployment.network,
+    contract: deployment.contractId,
+    receipt: id,
+    face: s.face,
+    use: s.usage,
+    seconds: clip.seconds,
+    paidXlm: formatXlm(paid),
+    sha256: [...clip.sha256].map((b) => b.toString(16).padStart(2, "0")).join(""),
+    transaction: txUrl(tx),
+  };
+  return new Blob([`${JSON.stringify(receipt, null, 2)}\n`], { type: "application/json" });
+}
+
+function offer(id: string, name: string, file: Blob) {
+  const link = $<HTMLAnchorElement>(id);
+  URL.revokeObjectURL(link.href);
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.hidden = false;
+}
+
+const drop = document.querySelector<HTMLElement>(".drop")!;
+drop.addEventListener("dragover", (e) => e.preventDefault());
+drop.addEventListener("drop", (e) => {
+  e.preventDefault();
+  const file = e.dataTransfer?.files[0];
+  if (file) void check(file);
+});
+$("file").addEventListener("change", () => {
   const file = $<HTMLInputElement>("file").files?.[0];
-  if (!file) return;
+  if (file) void check(file);
+});
+
+async function check(file: File) {
   const verdict = $("verdict");
   const tell = (text: string, tone: string) => {
     verdict.textContent = text;
@@ -247,18 +302,18 @@ $("file").addEventListener("change", async () => {
     await loadReceipts();
     const hash = (await sha256(new Uint8Array(await file.arrayBuffer()))).join();
     const exact = receipts.find((r) => r.clip.sha256.join() === hash);
-    if (exact) return tell(`Yes. This exact file matches ${receiptLine(exact)}`, "good");
+    if (exact) return tell(`This exact file has ${receiptLine(exact)}${await background(exact)}`, "good");
     const looks = await looksNearMiddle(file);
     const [near] = receipts
       .map((r) => ({ r, bits: Math.min(...looks.map((l) => distance(r.clip.look, l))) }))
       .filter((m) => m.bits <= SIMILAR)
       .sort((a, b) => a.bits - b.bits);
-    if (near) return tell(`Possibly. It looks like a changed copy (${near.bits} of 64 bits differ) of ${receiptLine(near.r)}`, "warn");
+    if (near) return tell(`Possibly. It looks like a changed copy (${near.bits} of 64 bits differ) of the clip on ${receiptLine(near.r)}${await background(near.r)}`, "warn");
     tell(`No match in the latest ${receipts.length} receipts.`, "bad");
   } catch (e) {
     tell(e instanceof Error ? e.message : String(e), "bad");
   }
-});
+}
 
 $<HTMLAnchorElement>("contract").href = contractUrl(deployment.contractId);
 

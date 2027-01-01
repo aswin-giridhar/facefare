@@ -2,13 +2,15 @@
 
 **A pay-per-second meter for using someone's face in AI video, on Stellar.**
 
-A performer sets a price per second and says which uses are allowed. A video maker locks the fare up front. The video tool asks the contract before it makes anything, and each clip is released only after the performer has been paid. The performer can switch their face off at any time, and unused seconds can be refunded.
+A performer sets a price per second and says which uses are allowed. A video maker locks the fare up front. The video tool asks the contract before it makes anything, and an approved tool releases each clip only after the performer has been paid. The performer can switch their face off at any time, and unused seconds can be refunded.
+
+**[Try it live](https://facefare.vercel.app)**, with no wallet and nothing to install.
 
 Built for Stellar Hacks: Full Orbit. It runs on **testnet only**, and XLM there has no cash value.
 
 ## Who it is for
 
-Performers and the agencies that represent them, starting with commercial and voice talent who already license their image by the job. Today a licence is a PDF, and nobody can tell from a clip whether it was covered. FaceFare turns the licence into something a video tool can check in one call and anyone can look up later.
+Performers and the agencies that represent them, starting with commercial and voice talent who already license their image by the job. A licence on paper does not tell a video tool, or a viewer, whether a given clip is covered. FaceFare turns the licence into something a video tool can check in one call and anyone can look up later.
 
 ## How to run
 
@@ -42,7 +44,7 @@ The deployed Wasm is [`contract/facefare.wasm`](contract/facefare.wasm), SHA-256
 1. **Terms.** `list_face` stores the price, allowed uses, longest clip, expiry date and the video tools the owner trusts.
 2. **Permit.** `buy_permit` locks the full fare and copies the price, so a later increase cannot touch it.
 3. **Ask first.** `why_refused` tells a tool, for free, whether a clip may be made and why not.
-4. **Receipt.** The tool signs the clip's hash, length and permit with **ML-DSA-65**, the post-quantum signature Stellar added in Protocol 30. Receipts may be needed as evidence many years from now.
+4. **Receipt.** The tool signs the clip's hash, length and permit with **ML-DSA-65**, the post-quantum signature Stellar added in Protocol 30. A licence dispute can surface years later, so the approval is checked with a scheme meant to outlast today's signatures.
 5. **Settle.** `settle` needs the buyer's approval and the tool's signature. It pays the owner and records the clip.
 6. **Look up.** Anyone can check a file by its exact hash, or by a 64-bit fingerprint of its middle frame that can survive re-encoding.
 
@@ -53,7 +55,7 @@ Why both signatures? The tool alone cannot spend the buyer's money, and the buye
 | Real | Simulated or not proven |
 | --- | --- |
 | The contract, payments, refusals, refunds and receipts, all on testnet | The video tool. It moves a camera over prepared stills, and no AI video model runs |
-| ML-DSA-65 signing in the browser and checking on chain | Mira, who is a fictional performer |
+| ML-DSA-65 signing in the browser and checking on chain | Mira. She is fictional, and her four images were made with AI models (FLUX.2 and Nano Banana 2, through Runware) |
 | Exact and similar-looking file matching | That whoever lists a face owns it. A real launch needs identity checks |
 
 Known limits:
@@ -61,9 +63,18 @@ Known limits:
 - A tool that never asks the contract cannot be stopped. Owners choose which tools to trust.
 - An approved tool must hold a clip back until it sees the receipt. The contract cannot enforce that.
 - Payment is settled per clip and priced by the second. It is not a live payment stream.
-- Only receipts are quantum-safe. Stellar accounts and payments use their normal signatures.
+- Only the tool's receipt signature is quantum-safe. It is checked when a clip is settled and kept in that transaction, not in contract storage. Stellar accounts and payments use their normal signatures.
 - The page searches the latest 30 receipts. A similar-looking match is a hint, not proof.
 - The contract has not been audited.
+
+## What comes next
+
+- **Voices, then movement.** The contract stores a price, uses, seconds and a file hash, none of which are specific to faces. A voice licence needs an audio fingerprint for recognising copies, and labels that say "voice".
+- **Consent for one campaign.** Brand, country, script and the performer's approval for each permit, in place of four broad uses.
+- **Proof of identity**, so a listing shows that the owner was checked, and agents can act for performers.
+- **Live avatars paid by the second** over a Stellar payment channel, with consent checked as the stream runs.
+
+None of this is built yet.
 
 ## Where things are
 
@@ -76,4 +87,4 @@ To deploy your own copy: `stellar contract build --manifest-path contract/Cargo.
 
 ## Licence and credits
 
-MIT licence.
+The code is under the [MIT licence](LICENSE). Bodoni Moda and Hanken Grotesk come from Fontsource under the SIL Open Font License. It is built with the Stellar JS SDK, soroban-sdk and noble-post-quantum.

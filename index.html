@@ -19,7 +19,7 @@
         <img src="/art/hero.webp" alt="Studio portrait of Mira, a fictional performer made with AI" width="1920" height="1088" />
         <div class="cover-copy">
           <h1>Your face, by the second.</h1>
-          <p>AI can put anyone on screen. FaceFare makes it ask first and pay you for every second, and lets you switch your face off whenever you choose.</p>
+          <p>AI can put anyone on screen. Video tools that use FaceFare ask first and pay you by the second, and you can switch your face off whenever you choose.</p>
           <a class="button fare" href="#studio">Run the meter</a>
         </div>
         <p class="credit">Mira is not a real person. Her portrait was made with AI.</p>
@@ -37,10 +37,10 @@
               <canvas id="stage" width="640" height="360" role="img" aria-label="Preview of the clip"></canvas>
               <div id="lock" hidden>Held back until Mira is paid</div>
             </div>
-            <figcaption class="meter">
-              <div><span>Seconds</span><output id="m-secs">0.0</output></div>
-              <div><span>Fare in XLM</span><output id="m-fare">0.00</output></div>
-              <div><span>Status</span><output id="m-flag">For hire</output></div>
+            <figcaption class="meter" aria-live="off">
+              <div><span>Seconds</span><output id="m-secs" aria-live="off">0.0</output></div>
+              <div><span>Fare in XLM</span><output id="m-fare" aria-live="off">0.00</output></div>
+              <div><span>Status</span><output id="m-flag" aria-live="off">For hire</output></div>
             </figcaption>
             <p id="status" role="status" aria-live="polite">You need no wallet. This makes three throwaway accounts on Stellar testnet, where XLM has no cash value.</p>
           </figure>
@@ -84,6 +84,7 @@
               <div class="row">
                 <button id="refund" type="button" disabled>Refund unused seconds</button>
                 <a id="download" class="button" hidden>Save the clip</a>
+                <a id="save-receipt" class="button" hidden>Save the receipt</a>
               </div>
               <p class="tally">Paid seconds left: <b id="left">0</b></p>
             </form>
@@ -95,7 +96,7 @@
         <div>
           <h2>Seen a clip? Check if it was paid for.</h2>
           <p>The file stays in your browser. It is compared with the public receipts on Stellar, first byte for byte, then by how it looks.</p>
-          <label class="drop">Choose a video <input id="file" type="file" accept="video/*" /></label>
+          <label class="drop">Drop a video here, or choose one <input id="file" type="file" accept="video/*" /></label>
           <p id="verdict" role="status" aria-live="polite"></p>
         </div>
         <div>
