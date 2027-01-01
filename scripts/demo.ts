@@ -55,6 +55,8 @@ const permit = await buyer.buyPermit(buyerKey.publicKey(), face.value, tool.valu
 say(`Permit #${permit.value}, 10 XLM locked`, permit.hash);
 
 step("4. The tool makes a 6 second clip, signs the receipt, and the buyer pays");
+if ((await studio.whyRefused(permit.value, 6)) !== null) throw new Error("The tool should be allowed to make this clip");
+say("The tool asked first: allowed");
 const clip = await makeClip(6);
 const signature = await studio.signClip(permit.value, clip, toolKey);
 await mustFail("a receipt altered to say 1 second", () => buyer.settle(permit.value, { ...clip, seconds: 1 }, signature));
@@ -71,6 +73,9 @@ say(`This file matches receipt #${found}`);
 step("6. The owner withdraws consent");
 const off = await owner.setConsent(face.value, false);
 say("Face switched off", off.hash);
+const reason = await studio.whyRefused(permit.value, 4);
+if (!reason) throw new Error("The tool should have been told no");
+say(`The tool asked first: no. ${reason}`);
 const next = await makeClip(4);
 const nextSignature = await studio.signClip(permit.value, next, toolKey);
 await mustFail("another clip", () => buyer.settle(permit.value, next, nextSignature), 4);

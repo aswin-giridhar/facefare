@@ -26,16 +26,16 @@ Other commands: `npm test` (needs internet for one testnet check), `npm run test
 
 ## Check it on chain
 
-Contract: [`CBEVF6GMRQNLDXPBQ5JA4JMH6NVO7NWUZCCHOGBRPG746JVGPTMG5F6Q`](https://stellar.expert/explorer/testnet/contract/CBEVF6GMRQNLDXPBQ5JA4JMH6NVO7NWUZCCHOGBRPG746JVGPTMG5F6Q)
+Contract: [`CAQK4KWV4LRBGRUFKQ75ZLSG4XG5Q6N4GASQPLATWEE2S3ZFFRBC4HDK`](https://stellar.expert/explorer/testnet/contract/CAQK4KWV4LRBGRUFKQ75ZLSG4XG5Q6N4GASQPLATWEE2S3ZFFRBC4HDK)
 
 | Step from a real run | Transaction |
 | --- | --- |
-| Lock 10 XLM for 20 seconds | [e6bb8ba5…](https://stellar.expert/explorer/testnet/tx/e6bb8ba55c940c80eee8264ead09e06b76f6d919c3982ea29e1b83fc0b17c412) |
-| Pay 3 XLM for a 6 second clip, with its ML-DSA receipt | [ca1d468c…](https://stellar.expert/explorer/testnet/tx/ca1d468ce5f5e741bd6897f5cf9cc0acf8ceae5ab86d8c4356b8a7276ae952e0) |
-| Withdraw consent | [feda9cbb…](https://stellar.expert/explorer/testnet/tx/feda9cbb269be9c5b5c83866f41c45cb0925c3c0bfd45759069115edb96eb89b) |
-| Refund 7 XLM for 14 unused seconds | [a08c6ce1…](https://stellar.expert/explorer/testnet/tx/a08c6ce1962e16145aea7744b5cc23e2a0665a7a6b5c24ed3e288aa9a03d9e65) |
+| Lock 10 XLM for 20 seconds | [95326673…](https://stellar.expert/explorer/testnet/tx/95326673be252f4770a59d12d259a145420684890c37a4aa4a1faf8b3d7f3020) |
+| Pay 3 XLM for a 6 second clip, with its ML-DSA receipt | [c606ea77…](https://stellar.expert/explorer/testnet/tx/c606ea77cd2d50c62f1dcc9c5228dd08e065ea34aace55cf906c94140f4d8abb) |
+| Withdraw consent | [ef28348c…](https://stellar.expert/explorer/testnet/tx/ef28348cad5ada32497e60550289e4305ce9977dce01309adaf7d8ef9f838d28) |
+| Refund 7 XLM for 14 unused seconds | [2d180206…](https://stellar.expert/explorer/testnet/tx/2d180206a8b30a28f12cc85cbea2c4ce10d06a26963115bdb799202a09557dff) |
 
-The deployed Wasm is [`contract/facefare.wasm`](contract/facefare.wasm), SHA-256 `0903dee5b3ea5ff1e0b1161f8e7d0e559f2d5ee33f9080f5630fbbade8f68a60`.
+The deployed Wasm is [`contract/facefare.wasm`](contract/facefare.wasm), SHA-256 `f04b75e5479513d005ca340bbb2179bc09cd1b5c9e3144f98af6dd05014ded2e`.
 
 ## How it works
 

@@ -136,7 +136,7 @@ fn withdrawing_consent_stops_new_clips_but_not_refunds() {
     let w = world();
     let p = w.permit(10);
     w.app.set_consent(&w.face, &false);
-    assert_eq!(w.app.why_refused(&p, &3), Some(Error::ConsentWithdrawn));
+    assert_eq!(w.app.why_refused(&p, &3), Some(Error::ConsentWithdrawn as u32));
     let c = clip(&w.env, 1, 3);
     let s = w.sign(&w.tool_key, p, &c);
     assert_eq!(w.app.try_settle(&p, &c, &s), Err(Ok(Error::ConsentWithdrawn.into())));
@@ -182,13 +182,13 @@ fn one_clip_is_paid_once() {
 fn enforces_clip_length_permit_balance_and_expiry() {
     let w = world();
     let p = w.permit(12);
-    assert_eq!(w.app.why_refused(&p, &11), Some(Error::ClipTooLong));
+    assert_eq!(w.app.why_refused(&p, &11), Some(Error::ClipTooLong as u32));
     w.settle(p, &clip(&w.env, 1, 10));
-    assert_eq!(w.app.why_refused(&p, &3), Some(Error::NothingLeft));
-    assert_eq!(w.app.why_refused(&p, &0), Some(Error::BadAmount));
+    assert_eq!(w.app.why_refused(&p, &3), Some(Error::NothingLeft as u32));
+    assert_eq!(w.app.why_refused(&p, &0), Some(Error::BadAmount as u32));
     w.env.ledger().set_timestamp(10_000);
-    assert_eq!(w.app.why_refused(&p, &1), Some(Error::Expired));
-    assert_eq!(w.app.why_refused(&99, &1), Some(Error::PermitNotFound));
+    assert_eq!(w.app.why_refused(&p, &1), Some(Error::Expired as u32));
+    assert_eq!(w.app.why_refused(&99, &1), Some(Error::PermitNotFound as u32));
 }
 
 #[test]

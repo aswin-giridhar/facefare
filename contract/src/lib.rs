@@ -109,13 +109,15 @@ impl FaceFare {
         id
     }
 
-    /// Ask before generating. Returns `None` when allowed, or the reason not.
-    pub fn why_refused(env: Env, permit: u32, seconds: u32) -> Option<Error> {
+    /// Ask before generating. Returns `None` when allowed, or the number of the
+    /// `Error` that `settle` would fail with. It is a plain number because the
+    /// host turns a returned error value into a failed call.
+    pub fn why_refused(env: Env, permit: u32, seconds: u32) -> Option<u32> {
         let p = match env.storage().persistent().get::<_, Permit>(&Key::Permit(permit)) {
             Some(p) => p,
-            None => return Some(Error::PermitNotFound),
+            None => return Some(Error::PermitNotFound as u32),
         };
-        clip_refusal(&env, &p, seconds)
+        clip_refusal(&env, &p, seconds).map(|e| e as u32)
     }
 
     /// Pay for one clip. The buyer authorises it, the tool's ML-DSA signature

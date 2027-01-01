@@ -111,8 +111,8 @@ export class FaceFare {
   // Anyone. These are free: they only simulate.
   /** `null` when the clip may be made, otherwise the reason it may not. */
   async whyRefused(permit: number, seconds: number): Promise<string | null> {
-    const code = await this.read<unknown>("why_refused", { permit, seconds });
-    return code == null ? null : new Refused(errorCode(code)).message;
+    const code = await this.read<number | undefined>("why_refused", { permit, seconds });
+    return code == null ? null : new Refused(code).message;
   }
   count = (of: "Faces" | "Tools" | "Permits" | "Receipts") =>
     this.read<number>("count", { of: tag(of) });
@@ -196,9 +196,3 @@ const rawTerms = (t: Terms) => ({
   allowed: t.allowed.map(tag),
   tools: t.tools,
 });
-
-function errorCode(v: unknown): number {
-  if (typeof v === "number") return v;
-  const o = v as { value?: unknown; code?: unknown };
-  return Number(o.value ?? o.code ?? NaN);
-}
