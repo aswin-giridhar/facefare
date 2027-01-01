@@ -5,13 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FaceFare: the meter for your face</title>
     <meta name="description" content="Set a price per second for your face in AI video. Get paid for every clip, and switch it off when you like. Runs on Stellar testnet." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23ffc629'/><path d='M9 25V7h14M9 16h10' stroke='%230b1038' stroke-width='4' fill='none'/></svg>" />
+    <link rel="icon" type="image/png" href="/art/icon.png" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
     <header class="masthead">
-      <a class="brand" href="/">FaceFare</a>
-      <nav><a href="#studio">Studio</a><a href="#check">Check a clip</a><a id="contract" target="_blank" rel="noreferrer">Contract on Stellar</a></nav>
+      <a class="brand" href="/">
+        <picture><source srcset="/art/logo.webp" media="(prefers-reduced-motion: reduce)" /><img src="/art/logo-moving.webp" alt="" width="52" height="52" /></picture>
+        FaceFare
+      </a>
+      <nav><a href="#studio">Studio</a><a href="#check">Check a clip</a><a href="#stellar">On Stellar</a></nav>
     </header>
 
     <main>
@@ -119,6 +122,42 @@
           <ol id="receipts"><li>Loading from testnet…</li></ol>
           <h3>Your transactions</h3>
           <ol id="log"><li class="empty">Each step you take in the studio adds a public transaction here.</li></ol>
+        </div>
+      </section>
+
+      <section class="stellar" id="stellar">
+        <div>
+          <h2>One contract holds the money and the rules</h2>
+          <p>We wrote it in Rust with Stellar's Soroban toolkit, compiled it to an 18 KB Wasm file and deployed that to testnet. It has no admin and no upgrade function, so nobody can change the rules or take the locked XLM, us included.</p>
+          <pre tabindex="0" aria-label="Part of the contract's settle function"><code>p.buyer.require_auth();
+if let Some(e) = clip_refusal(&amp;env, &amp;p, clip.seconds) {
+    panic_with_error!(&amp;env, e);
+}
+env.crypto().ml_dsa_65_verify(&amp;tool.key, &amp;message, …);
+token(&amp;env).transfer(&amp;contract, &amp;owner, &amp;paid);</code></pre>
+          <p>Shortened from <a href="https://github.com/aswin-giridhar/facefare/blob/main/contract/src/lib.rs" target="_blank" rel="noreferrer">the contract's source</a>. You can also <a id="contract" target="_blank" rel="noreferrer">watch the live contract</a> on Stellar Expert.</p>
+        </div>
+        <div>
+          <table>
+            <caption>What happens to each fare</caption>
+            <thead><tr><th scope="col">Call</th><th scope="col">Who signs</th><th scope="col">What it does</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>list_face</code></th><td>Performer</td><td>Publishes the price, allowed uses, expiry and trusted tools</td></tr>
+              <tr><th scope="row"><code>buy_permit</code></th><td>Video maker</td><td>Names the campaign and locks the full fare in the contract</td></tr>
+              <tr><th scope="row"><code>approve_permit</code></th><td>Performer</td><td>Says yes to that one campaign</td></tr>
+              <tr><th scope="row"><code>why_refused</code></th><td>Nobody, it is free</td><td>Tells the tool whether a clip may be made, and why not</td></tr>
+              <tr><th scope="row"><code>settle</code></th><td>Video maker</td><td>Checks the tool's signature, then pays the performer</td></tr>
+              <tr><th scope="row"><code>refund</code></th><td>Video maker</td><td>Returns every unused second</td></tr>
+            </tbody>
+          </table>
+          <h3>Stellar features at work</h3>
+          <ul>
+            <li><b>Stellar Asset Contract.</b> Locks, pays and refunds real testnet XLM.</li>
+            <li><b>Authorization.</b> Only the performer can approve. Only the video maker can pay or refund.</li>
+            <li><b>ML-DSA-65, new in Protocol 30.</b> The network itself checks the tool's quantum-safe signature.</li>
+            <li><b>Simulation.</b> A tool can ask first without sending a transaction.</li>
+            <li><b>Events and stored receipts.</b> Each step leaves a public record.</li>
+          </ul>
         </div>
       </section>
 

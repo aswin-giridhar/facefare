@@ -1,3 +1,5 @@
+<img src="public/art/logo-readme.webp" alt="FaceFare logo: a face in profile that is also a taxi meter" width="120" />
+
 # FaceFare
 
 **A pay-per-second meter for using someone's face in AI video, on Stellar.**
@@ -50,14 +52,30 @@ The deployed Wasm is [`contract/facefare.wasm`](contract/facefare.wasm), SHA-256
 6. **Settle.** `settle` needs the buyer's approval and the tool's signature. It pays the owner and records the clip.
 7. **Look up.** Anyone can check a file by its exact hash, or by a 64-bit fingerprint of its middle frame that often survives re-encoding.
 
+| Call | Who signs |
+| --- | --- |
+| `register_tool` | Video tool |
+| `list_face`, `set_terms`, `set_consent`, `approve_permit` | Performer |
+| `buy_permit`, `settle`, `refund` | Video maker |
+| `why_refused`, `find_clip`, `face`, `permit`, `receipt`, `count` | Nobody. They are free to read |
+
 Why both signatures? The tool alone cannot spend the buyer's money, and the buyer alone cannot under-report the seconds.
+
+### Stellar features used
+
+- **Soroban smart contract** in Rust, 18 KB of Wasm. It has no admin and no upgrade function, so nobody can change the rules or take locked money.
+- **Stellar Asset Contract** for XLM: fares are locked, paid and refunded in the contract.
+- **Authorization** (`require_auth`): only the performer can approve, only the video maker can pay or refund.
+- **ML-DSA-65 verification** from Protocol 30, run by the network in `settle`.
+- **Simulation**: `why_refused` answers a tool without sending a transaction.
+- **Events and persistent storage** for listings, approvals and receipts.
 
 ## What is real and what is simulated
 
 | Real | Simulated or not proven |
 | --- | --- |
 | The contract, payments, refusals, refunds and receipts, all on testnet | The video tool. It moves a camera over prepared stills, and no AI video model runs |
-| ML-DSA-65 signing in the browser and checking on chain | Mira. She is fictional, and her six images were made with AI models (FLUX.2 and Nano Banana 2, through Runware) |
+| ML-DSA-65 signing in the browser and checking on chain | Mira. She is fictional, and her six pictures and the logo were made with AI models (FLUX.2 and Nano Banana 2, through Runware) |
 | Exact and similar-looking file matching | That whoever lists a face owns it. A real launch needs identity checks |
 
 Known limits:
@@ -80,11 +98,20 @@ Known limits:
 
 None of this is built yet.
 
+## On the web page
+
+- **Studio:** run one clip from consent to payment. Pick from five scenes (two ads, two films and a social clip), or try politics and see it refused. The next step is always the yellow button.
+- **Check a clip:** drop in a video to find its receipt, who was paid, and whether consent is still on.
+- **On Stellar:** who signs each contract call, and which Stellar features do the work.
+
+The logo is a face in profile that is also a taxi meter: the needle counts the seconds a face is used.
+
 ## Where things are
 
 - `contract/src/lib.rs`: the rules. `types.rs`: stored data and errors. `test.rs`: contract tests.
 - `src/lib/`: a small client that any video tool could reuse. `receipt.ts` builds and signs receipts, `look.ts` makes fingerprints.
 - `src/main.ts` and `src/studio.ts`: the web page and the simulated video tool.
+- `public/art/`: the pictures of Mira and the logo.
 - `scripts/demo.ts` and `scripts/deploy.ts`: the testnet demo and the deployment.
 
 To deploy your own copy: `stellar contract build --manifest-path contract/Cargo.toml --out-dir contract`, then `npx tsx scripts/deploy.ts`.
