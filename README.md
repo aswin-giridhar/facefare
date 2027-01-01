@@ -46,7 +46,7 @@ The deployed Wasm is [`contract/facefare.wasm`](contract/facefare.wasm), SHA-256
 3. **Ask first.** `why_refused` tells a tool, for free, whether a clip may be made and why not.
 4. **Receipt.** The tool signs the clip's hash, length and permit with **ML-DSA-65**, the post-quantum signature Stellar added in Protocol 30. A licence dispute can surface years later, so the approval is checked with a scheme meant to outlast today's signatures.
 5. **Settle.** `settle` needs the buyer's approval and the tool's signature. It pays the owner and records the clip.
-6. **Look up.** Anyone can check a file by its exact hash, or by a 64-bit fingerprint of its middle frame that can survive re-encoding.
+6. **Look up.** Anyone can check a file by its exact hash, or by a 64-bit fingerprint of its middle frame that often survives re-encoding.
 
 Why both signatures? The tool alone cannot spend the buyer's money, and the buyer alone cannot under-report the seconds.
 
@@ -64,7 +64,7 @@ Known limits:
 - An approved tool must hold a clip back until it sees the receipt. The contract cannot enforce that.
 - Payment is settled per clip and priced by the second. It is not a live payment stream.
 - Only the tool's receipt signature is quantum-safe. It is checked when a clip is settled and kept in that transaction, not in contract storage. Stellar accounts and payments use their normal signatures.
-- The page searches the latest 30 receipts. A similar-looking match is a hint, not proof.
+- The page searches the latest 30 receipts. A similar-looking match is a hint, not proof. In one test of 24 simulated clips, shrunk and re-encoded in Chrome, it recognised 15 copies. It wrongly matched 3 of 168 pairs of different clips of the same scene, and 0 of 384 pairs of different scenes.
 - The contract has not been audited.
 
 ## What comes next
