@@ -76,7 +76,7 @@ canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 label, legend { font-size: 16px; font-weight: 600; }
 .request { background: var(--mist); border-left: 6px solid var(--fare); padding: 16px 18px; display: grid; gap: 10px; justify-items: start; overflow-wrap: anywhere; }
 .request[hidden] { display: none; }
-h4 { font-size: 18px; }
+h4 { margin: 0; font-size: 18px; }
 #request-state { font-weight: 650; }
 .desk form > label, .pair label { display: grid; gap: 6px; }
 input[type="number"], input[type="text"], textarea { resize: vertical; font-family: inherit; font-size: 20px; font-weight: 500; line-height: 1.2; width: 100%; padding: 10px 0; border: 0; border-bottom: 1.5px solid var(--night); background: transparent; color: inherit; border-radius: 0; }
