@@ -15,8 +15,8 @@
     "test:contract": "cargo test --manifest-path contract/Cargo.toml"
   },
   "dependencies": {
-    "@fontsource-variable/bodoni-moda": "^6.0.2",
-    "@fontsource-variable/hanken-grotesk": "^6.0.2",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.1",
+    "@fontsource-variable/fraunces": "^6.0.4",
     "@noble/post-quantum": "^0.8.2",
     "@stellar/stellar-sdk": "^17.5.0"
   },

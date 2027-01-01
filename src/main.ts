@@ -1,5 +1,5 @@
-import "@fontsource-variable/bodoni-moda/opsz.css";
-import "@fontsource-variable/hanken-grotesk/wght.css";
+import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "./style.css";
 import type { Keypair } from "@stellar/stellar-sdk";
 import { distance, lookOf, looksNearMiddle } from "./lib/look";
