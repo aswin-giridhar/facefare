@@ -57,7 +57,7 @@ Why both signatures? The tool alone cannot spend the buyer's money, and the buye
 | Real | Simulated or not proven |
 | --- | --- |
 | The contract, payments, refusals, refunds and receipts, all on testnet | The video tool. It moves a camera over prepared stills, and no AI video model runs |
-| ML-DSA-65 signing in the browser and checking on chain | Mira. She is fictional, and her four images were made with AI models (FLUX.2 and Nano Banana 2, through Runware) |
+| ML-DSA-65 signing in the browser and checking on chain | Mira. She is fictional, and her six images were made with AI models (FLUX.2 and Nano Banana 2, through Runware) |
 | Exact and similar-looking file matching | That whoever lists a face owns it. A real launch needs identity checks |
 
 Known limits:

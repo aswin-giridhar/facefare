@@ -2,18 +2,8 @@
  * The simulated video tool. It moves a virtual camera over a prepared still of
  * a fictional performer and records a real video file. No AI video model runs.
  */
-import type { UsageName } from "./lib/facefare";
-
 export const WIDTH = 640;
 export const HEIGHT = 360;
-
-/** Politics has no scene because Mira's default terms refuse it. */
-const STILLS: Record<UsageName, string> = {
-  Ads: "/art/ads.webp",
-  Film: "/art/film.webp",
-  Social: "/art/social.webp",
-  Politics: "/art/hero.webp",
-};
 
 /** A camera move: where it looks (0 to 1) and how close it is. */
 export interface Shot {
@@ -33,8 +23,9 @@ export const STILL_SHOT: Shot = { from: [0.5, 0.5, 1], to: [0.5, 0.5, 1], tint: 
 
 const loaded = new Map<string, Promise<ImageBitmap>>();
 
-export function still(usage: UsageName): Promise<ImageBitmap> {
-  const url = STILLS[usage];
+/** Load a prepared picture from public/art by name. */
+export function still(scene: string): Promise<ImageBitmap> {
+  const url = `/art/${scene}.webp`;
   let image = loaded.get(url);
   if (!image) {
     image = fetch(url).then(async (res) => {
@@ -66,13 +57,13 @@ export function drawFrame(c: CanvasRenderingContext2D, image: ImageBitmap, shot:
 /** Record `seconds` of video in real time. */
 export async function recordClip(
   canvas: HTMLCanvasElement,
-  usage: UsageName,
+  scene: string,
   seconds: number,
   onTick: (elapsed: number) => void,
   shot = randomShot(),
 ): Promise<Blob> {
   const c = canvas.getContext("2d")!;
-  const image = await still(usage);
+  const image = await still(scene);
   const label = "AI-made performer, licensed by FaceFare";
   drawFrame(c, image, shot, 0, label);
   const stream = canvas.captureStream(25);

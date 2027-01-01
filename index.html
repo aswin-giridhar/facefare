@@ -19,10 +19,10 @@
         <img src="/art/hero.webp" alt="Studio portrait of Mira, a fictional performer made with AI" width="1920" height="1088" />
         <div class="cover-copy">
           <h1>Your face, by the second.</h1>
-          <p>AI can put anyone on screen. Video tools that use FaceFare need your approval for each campaign and pay you by the second. You can switch your face off whenever you choose.</p>
+          <p>For performers and their agents. AI can put anyone on screen. Video tools that use FaceFare need your approval for each campaign and pay you by the second. You can switch your face off whenever you choose.</p>
           <a class="button fare" href="#studio">Run the meter</a>
         </div>
-        <p class="credit">Mira is not a real person. Her portrait was made with AI.</p>
+        <p class="credit">Mira is not a real person. Her pictures were made with AI.</p>
       </section>
 
       <section class="studio" id="studio">
@@ -72,11 +72,15 @@
             <form id="buyer">
               <h3>A video maker hires her</h3>
               <fieldset class="scenes">
-                <legend>What is the clip for?</legend>
-                <label><input type="radio" name="usage" value="Ads" checked /><img src="/art/ads.webp" alt="" width="320" height="180" /><span>Ad</span></label>
-                <label><input type="radio" name="usage" value="Film" /><img src="/art/film.webp" alt="" width="320" height="180" /><span>Film</span></label>
-                <label><input type="radio" name="usage" value="Social" /><img src="/art/social.webp" alt="" width="320" height="180" /><span>Social</span></label>
-                <label><input type="radio" name="usage" value="Politics" /><i>No scene</i><span>Politics</span></label>
+                <legend>Pick a scene. Scroll for more.</legend>
+                <div class="reel">
+                  <label><input type="radio" name="usage" value="Ads" data-scene="ads" data-brand="Example Perfume" data-script="Golden hour. One spray, and out of the door." checked /><img src="/art/ads.webp" alt="" width="320" height="180" /><span>Perfume ad</span></label>
+                  <label><input type="radio" name="usage" value="Ads" data-scene="sport" data-brand="Example Running Shoes" data-script="Sunrise on the track. She beats her own best time." /><img src="/art/sport.webp" alt="" width="320" height="180" /><span>Sports ad</span></label>
+                  <label><input type="radio" name="usage" value="Film" data-scene="film" data-brand="Example Pictures" data-script="Night, heavy rain. She knows she is being followed." /><img src="/art/film.webp" alt="" width="320" height="180" /><span>Thriller film</span></label>
+                  <label><input type="radio" name="usage" value="Film" data-scene="space" data-brand="Example Pictures" data-script="Alone in the cockpit, she sees the ringed planet." /><img src="/art/space.webp" alt="" width="320" height="180" /><span>Space film</span></label>
+                  <label><input type="radio" name="usage" value="Social" data-scene="social" data-brand="Example Juice" data-script="Breakfast at home. She laughs and drops an orange." /><img src="/art/social.webp" alt="" width="320" height="180" /><span>Social clip</span></label>
+                  <label><input type="radio" name="usage" value="Politics" data-scene="hero" data-brand="Example Party" data-script="Vote for us." /><i>No scene</i><span>Politics</span></label>
+                </div>
               </fieldset>
               <div class="pair">
                 <label>Brand <input id="brand" type="text" maxlength="40" value="Example Perfume" required /></label>
@@ -90,7 +94,7 @@
               <div class="row">
                 <button id="buy" disabled>Lock the fare</button>
                 <button id="make" type="button" disabled>Make the clip</button>
-                <button id="pay" type="button" class="fare" disabled>Pay and release</button>
+                <button id="pay" type="button" disabled>Pay and release</button>
               </div>
               <div class="row">
                 <button id="refund" type="button" disabled>Refund unused seconds</button>
@@ -128,5 +132,10 @@
         </ul>
       </section>
     </main>
+
+    <footer>
+      <p>Built for Stellar Hacks: Full Orbit. Testnet only.</p>
+      <a href="https://github.com/aswin-giridhar/facefare" target="_blank" rel="noreferrer">Code and run steps on GitHub</a>
+    </footer>
   </body>
 </html>

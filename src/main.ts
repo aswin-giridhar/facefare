@@ -27,6 +27,7 @@ interface Session {
   left: number;
   rate: bigint;
   usage: UsageName;
+  scene: string;
   earned: bigint;
   pending: { clip: Clip; file: Blob; signature: Uint8Array } | null;
 }
@@ -36,7 +37,7 @@ const button = (id: string) => $<HTMLButtonElement>(id);
 const text = (id: string) => $<HTMLInputElement>(id).value.trim();
 const number = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
 const stage = $<HTMLCanvasElement>("stage");
-const usage = () => document.querySelector<HTMLInputElement>("input[name=usage]:checked")!.value as UsageName;
+const picked = () => document.querySelector<HTMLInputElement>("input[name=usage]:checked")!;
 
 let session: Session | null = null;
 let busy = false;
@@ -73,9 +74,19 @@ function refresh() {
   $("lock").hidden = !s?.pending;
   $("request").hidden = !s?.campaign;
   if (!s) return;
+  for (const id of ["list", "consent", "approve", "buy", "make", "pay"]) button(id).classList.toggle("fare", !busy && id === nextButton(s));
   $("earned").textContent = formatXlm(s.earned);
   $("left").textContent = String(s.left);
   $("consent").textContent = s.consent ? "Switch my face off" : "Switch my face back on";
+}
+
+/** The button that moves the story on. It is shown in yellow. */
+function nextButton(s: Session): string {
+  if (s.face === null) return "list";
+  if (!s.consent) return "consent";
+  if (s.pending) return "pay";
+  if (s.permit && !s.approved) return "approve";
+  return s.left > 0 ? "make" : "buy";
 }
 
 /** Run one step at a time, and always tell the person how it ended. */
@@ -120,7 +131,7 @@ async function start() {
       owner: { key: ownerKey, app: owner },
       buyer: { key: buyerKey, app: buyer },
       tool: { id, key },
-      face: null, consent: true, permit: null, campaign: null, approved: false, left: 0, rate: 0n, usage: "Ads", earned: 0n, pending: null,
+      face: null, consent: true, permit: null, campaign: null, approved: false, left: 0, rate: 0n, usage: "Ads", scene: "ads", earned: 0n, pending: null,
     };
     button("start").hidden = true;
     $("price").focus({ preventScroll: true });
@@ -182,7 +193,8 @@ $("buyer").addEventListener("submit", (event) => {
       country: text("country"),
       script: await sha256(new TextEncoder().encode(script)),
     };
-    s.usage = usage();
+    s.usage = picked().value as UsageName;
+    s.scene = picked().dataset.scene!;
     const sent = await s.buyer.app.buyPermit(s.buyer.key.publicKey(), s.face!, s.tool.id, s.usage, seconds, campaign);
     s.permit = log(`${seconds} seconds locked for ${campaign.brand}.`, sent);
     Object.assign(s, { campaign, approved: false });
@@ -203,7 +215,7 @@ $("make").addEventListener("click", () => {
     $("download").hidden = true;
     $("save-receipt").hidden = true;
     say("Allowed. Recording…");
-    const file = await recordClip(stage, s.usage, seconds, (t) => meter(t, s.rate, "Running"));
+    const file = await recordClip(stage, s.scene, seconds, (t) => meter(t, s.rate, "Running"));
     meter(seconds, s.rate, "To pay");
     const clip = { sha256: await sha256(new Uint8Array(await file.arrayBuffer())), look: await lookOf(file), seconds };
     s.pending = { clip, file, signature: await s.buyer.app.signClip(s.permit!, clip, s.tool.key) };
@@ -366,10 +378,15 @@ $<HTMLAnchorElement>("contract").href = contractUrl(deployment.contractId);
 
 async function preview() {
   if (busy || session?.pending) return;
-  drawFrame(stage.getContext("2d")!, await still(usage()), STILL_SHOT, 0);
+  drawFrame(stage.getContext("2d")!, await still(picked().dataset.scene!), STILL_SHOT, 0);
 }
 for (const input of document.querySelectorAll("input[name=usage]")) {
-  input.addEventListener("change", () => preview().catch((e: Error) => say(e.message, "bad")));
+  input.addEventListener("change", () => {
+    // Suggest a matching campaign. This leaves anything the person typed alone.
+    $<HTMLInputElement>("brand").defaultValue = picked().dataset.brand!;
+    $<HTMLTextAreaElement>("script").defaultValue = picked().dataset.script!;
+    preview().catch((e: Error) => say(e.message, "bad"));
+  });
 }
 preview().catch((e: Error) => say(e.message, "bad"));
 refresh();

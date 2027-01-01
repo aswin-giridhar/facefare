@@ -37,7 +37,7 @@ h3 { font-size: clamp(24px, 2vw, 30px); line-height: 1.1; }
 .cover-copy { position: relative; z-index: 1; padding: 110px var(--gutter) clamp(44px, 6vw, 84px); max-width: min(100%, 1180px); }
 .cover h1 { max-width: 7.2em; }
 .cover-copy p { max-width: 44ch; margin: 26px 0 28px; font-size: clamp(18px, 1.4vw, 22px); }
-.credit { position: absolute; z-index: 1; right: var(--gutter); bottom: 18px; font-size: 14px; max-width: 34ch; text-align: right; }
+.credit { position: absolute; z-index: 1; right: var(--gutter); bottom: 18px; font-size: 14px; max-width: 60ch; text-align: right; }
 
 /* Buttons. Yellow is used only where money moves. */
 button, .button { font-family: inherit; font-size: 16px; font-weight: 650; line-height: 1.2; display: inline-block; padding: 13px 18px; border: 1.5px solid var(--night); border-radius: 0; background: transparent; color: var(--night); cursor: pointer; text-decoration: none; }
@@ -85,7 +85,9 @@ legend { margin-bottom: 8px; }
 .checks { display: flex; flex-wrap: wrap; gap: 2px 20px; }
 .checks label { display: inline-flex; gap: 8px; align-items: center; min-height: 34px; font-weight: 400; }
 input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--cobalt); }
-.scenes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.reel { display: grid; grid-auto-flow: column; grid-auto-columns: 28%; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--cobalt) var(--mist); padding: 4px 4px 12px; }
+.reel label { scroll-snap-align: start; }
+.reel [data-scene="space"] ~ img { object-position: 82% 0; }
 .scenes label { position: relative; cursor: pointer; display: grid; gap: 6px; font-weight: 500; align-content: start; }
 .scenes input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .scenes img, .scenes i { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; display: grid; place-items: center; text-align: center; font-style: normal; font-size: 14px; background: var(--mist); }
@@ -99,7 +101,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--cobalt);
 
 /* Checker and ledger */
 .ledger { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px clamp(32px, 6vw, 100px); padding: clamp(56px, 7vw, 110px) var(--gutter); }
-.ledger > div { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.ledger > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; min-width: 0; }
 .ledger p { max-width: 58ch; }
 .drop { display: grid; gap: 12px; padding: 34px 26px; background: var(--white); border: 1.5px dashed var(--cobalt); font-size: 19px; cursor: pointer; }
 .drop input { font-size: 16px; font-weight: 400; max-width: 100%; }
@@ -113,6 +115,9 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--cobalt);
 
 .limits { background: var(--night); color: var(--mist); display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px clamp(32px, 6vw, 100px); padding: clamp(48px, 6vw, 90px) var(--gutter); }
 .limits ul { padding-left: 20px; display: grid; gap: 10px; max-width: 64ch; }
+
+footer { background: var(--night); color: var(--mist); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; padding: 22px var(--gutter) 30px; border-top: 1px solid rgb(228 233 251 / 0.3); }
+footer a { color: inherit; }
 
 @media (max-width: 960px) {
   .studio-head, .floor, .ledger, .limits { grid-template-columns: minmax(0, 1fr); }
