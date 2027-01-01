@@ -19,7 +19,7 @@ const REASONS: Record<number, string> = {
   10: "Amount must be above zero",
   11: "The owner has not approved this video tool",
   12: "The owner has not approved this campaign yet",
-  13: "Name a brand and a country, 64 characters at most each",
+  13: "Name a brand and a country, 64 bytes at most each",
 };
 
 export class Refused extends Error {

@@ -56,7 +56,7 @@ export function drawFrame(c: CanvasRenderingContext2D, image: ImageBitmap, shot:
   c.fillStyle = shot.tint;
   c.fillRect(0, 0, WIDTH, HEIGHT);
   if (!label) return;
-  c.font = "600 13px 'Hanken Grotesk Variable', sans-serif";
+  c.font = "600 13px 'Atkinson Hyperlegible Next Variable', sans-serif";
   c.fillStyle = "rgb(11 16 56 / 0.8)";
   c.fillRect(12, HEIGHT - 34, c.measureText(label).width + 16, 22);
   c.fillStyle = "#fff";

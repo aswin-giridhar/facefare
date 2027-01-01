@@ -2,7 +2,7 @@
 
 **A pay-per-second meter for using someone's face in AI video, on Stellar.**
 
-A performer sets a price per second and says which uses are allowed. A video maker describes one campaign (brand, country and script) and locks the fare. Nothing can be made until the performer approves that campaign. The video tool asks the contract before it makes anything, and an approved tool releases each clip only after the performer has been paid. The performer can switch their face off at any time, and unused seconds can be refunded.
+A performer sets a price per second and says which uses are allowed. A video maker describes one campaign (brand, country and script) and locks the fare. No clip can be paid for until the performer approves that campaign. The video tool asks the contract before it makes anything, and an approved tool releases each clip only after the performer has been paid. The performer can switch their face off at any time, and unused seconds can be refunded.
 
 **[Try it live](https://facefare.vercel.app)**, with no wallet and nothing to install.
 
@@ -44,9 +44,9 @@ The deployed Wasm is [`contract/facefare.wasm`](contract/facefare.wasm), SHA-256
 
 1. **Terms.** `list_face` stores the price, allowed uses, longest clip, expiry date and the video tools the owner trusts.
 2. **Permit.** `buy_permit` locks the full fare and copies the price, so a later increase cannot touch it. It names the campaign's brand, country and a SHA-256 of the script.
-3. **Approval.** `approve_permit` is the owner's yes to that one campaign. Before it, no clip can be made or paid for, and the buyer can take the money back.
+3. **Approval.** `approve_permit` is the owner's yes to that one campaign. Before it, `why_refused` tells the tool no, no clip can be paid for, and the buyer can take the money back.
 4. **Ask first.** `why_refused` tells a tool, for free, whether a clip may be made and why not.
-5. **Receipt.** The tool signs the clip's hash, length and permit with **ML-DSA-65**, the post-quantum signature Stellar added in Protocol 30. A licence dispute can surface years later, so the approval is checked with a scheme meant to outlast today's signatures.
+5. **Receipt.** The tool signs the clip's hash, length and permit with **ML-DSA-65**, the post-quantum signature Stellar added in Protocol 30. The saved receipt file holds the signature and the tool's public key, so it can be checked later without this website.
 6. **Settle.** `settle` needs the buyer's approval and the tool's signature. It pays the owner and records the clip.
 7. **Look up.** Anyone can check a file by its exact hash, or by a 64-bit fingerprint of its middle frame that often survives re-encoding.
 
@@ -66,7 +66,9 @@ Known limits:
 - An approved tool must hold a clip back until it sees the receipt. The contract cannot enforce that.
 - Payment is settled per clip and priced by the second. It is not a live payment stream.
 - Only the tool's receipt signature is quantum-safe. It is checked when a clip is settled and kept in that transaction, not in contract storage. Stellar accounts and payments use their normal signatures.
-- The page searches the latest 30 receipts. A similar-looking match is a hint, not proof. In one test of 24 simulated clips, shrunk and re-encoded in Chrome, it recognised 15 copies. It wrongly matched 3 of 168 pairs of different clips of the same scene, and 0 of 384 pairs of different scenes.
+- The page searches the latest 30 receipts. A similar-looking match is a hint, not proof. In one manual test of 24 simulated clips (not scripted in this repo), shrunk and re-encoded in Chrome, it recognised 15 copies. It wrongly matched 3 of 168 pairs of different clips of the same scene, and 0 of 384 pairs of different scenes.
+- An approval cannot be taken back for one campaign alone. The owner would switch the whole face off.
+- Contract records expire on Stellar unless someone extends them. The contract extends a record only when it is written, so keep the receipt file.
 - The script's fingerprint is public. Someone who can guess the exact script can confirm the guess.
 - The contract has not been audited.
 

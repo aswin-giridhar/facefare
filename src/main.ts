@@ -4,7 +4,7 @@ import "./style.css";
 import type { Keypair } from "@stellar/stellar-sdk";
 import { distance, lookOf, looksNearMiddle } from "./lib/look";
 import deployment from "./deployment.json";
-import { type Campaign, FaceFare, type Receipt, type Sent, type UsageName, newFundedKey } from "./lib/facefare";
+import { type Campaign, FaceFare, type Receipt, Refused, type Sent, type UsageName, newFundedKey } from "./lib/facefare";
 import { UNITS, contractUrl, formatXlm, txUrl } from "./lib/network";
 import { type Clip, type ToolKey, newToolKey, sha256 } from "./lib/receipt";
 import { STILL_SHOT, drawFrame, recordClip, still } from "./studio";
@@ -12,6 +12,8 @@ import { STILL_SHOT, drawFrame, recordClip, still } from "./studio";
 /** At most this many of 64 bits may differ for a "similar" match. */
 const SIMILAR = 6;
 const RECENT = 30;
+/** `ClipAlreadyPaid` in contract/src/types.rs. */
+const ALREADY_PAID = 9;
 
 interface Session {
   owner: { key: Keypair; app: FaceFare };
@@ -138,14 +140,16 @@ $("owner").addEventListener("submit", (event) => {
   void step("Publishing your terms…", async (s) => {
     const allowed = [...document.querySelectorAll<HTMLInputElement>("input[name=use]:checked")].map((i) => i.value as UsageName);
     if (!allowed.length) throw new Error("Tick at least one use before you publish.");
+    const pricePerSecond = BigInt(Math.round(number("price") * Number(UNITS)));
     const sent = await s.owner.app.listFace(s.owner.key.publicKey(), "Mira (fictional)", {
-      pricePerSecond: BigInt(Math.round(number("price") * Number(UNITS))),
+      pricePerSecond,
       maxClipSeconds: 15,
       expiresAt: Math.floor(Date.now() / 1000) + 30 * 86_400,
       allowed,
       tools: [s.tool.id],
     });
     s.face = log("Face listed.", sent);
+    s.rate = pricePerSecond;
     return "Your terms are public for 30 days. Now describe a campaign as the video maker and lock the fare.";
   });
 });
@@ -172,26 +176,26 @@ $("buyer").addEventListener("submit", (event) => {
   event.preventDefault();
   void step("Locking the fare…", async (s) => {
     const seconds = number("buy-secs");
+    const script = text("script");
     const campaign = {
       brand: text("brand"),
       country: text("country"),
-      script: await sha256(new TextEncoder().encode(text("script"))),
+      script: await sha256(new TextEncoder().encode(script)),
     };
     s.usage = usage();
     const sent = await s.buyer.app.buyPermit(s.buyer.key.publicKey(), s.face!, s.tool.id, s.usage, seconds, campaign);
     s.permit = log(`${seconds} seconds locked for ${campaign.brand}.`, sent);
     Object.assign(s, { campaign, approved: false });
-    $("request-text").textContent = `${campaign.brand}, ${campaign.country}. ${s.usage}, ${seconds} seconds. Script: “${text("script")}”`;
+    $("request-text").textContent = `${campaign.brand}, ${campaign.country}. ${s.usage}, ${seconds} seconds. Script: “${script}”`;
     $("request-state").textContent = "Waiting for Mira. No clip can be made yet.";
-    const permit = await s.buyer.app.permit(s.permit);
-    s.left = permit.secondsLeft;
-    s.rate = permit.rate;
+    s.left = seconds;
     return "The fare is locked. Mira must approve this campaign before any clip is made.";
   });
 });
 
-$("make").addEventListener("click", () =>
-  step("The video tool is asking the contract for permission…", async (s) => {
+$("make").addEventListener("click", () => {
+  if (!$<HTMLInputElement>("clip-secs").reportValidity()) return;
+  void step("The video tool is asking the contract for permission…", async (s) => {
     const seconds = number("clip-secs");
     if (!Number.isInteger(seconds)) throw new Error("Use a whole number of seconds");
     const refused = await s.buyer.app.whyRefused(s.permit!, seconds);
@@ -204,21 +208,31 @@ $("make").addEventListener("click", () =>
     const clip = { sha256: await sha256(new Uint8Array(await file.arrayBuffer())), look: await lookOf(file), seconds };
     s.pending = { clip, file, signature: await s.buyer.app.signClip(s.permit!, clip, s.tool.key) };
     return "The clip is ready and its receipt is signed. Pay to release it.";
-  }),
-);
+  });
+});
 
 $("pay").addEventListener("click", () =>
   step("Paying the face owner…", async (s) => {
     const { clip, file, signature } = s.pending!;
-    const sent = await s.buyer.app.settle(s.permit!, clip, signature);
-    const id = log(`Receipt paid for a ${clip.seconds} second clip.`, sent);
+    let id: number;
+    let hash: string | null = null;
+    try {
+      const sent = await s.buyer.app.settle(s.permit!, clip, signature);
+      id = log(`Receipt paid for a ${clip.seconds} second clip.`, sent);
+      hash = sent.hash;
+    } catch (e) {
+      // An earlier try may have been paid even though its reply was lost.
+      const paidBefore = e instanceof Refused && e.code === ALREADY_PAID && (await s.buyer.app.findClip(s.tool.id, clip.sha256));
+      if (!paidBefore) throw e;
+      id = paidBefore;
+    }
     // Paid. Hand the clip over before anything else can fail.
     const paid = s.rate * BigInt(clip.seconds);
     s.pending = null;
     s.left -= clip.seconds;
     s.earned += paid;
     offer("download", `facefare-clip-${id}.${file.type.includes("mp4") ? "mp4" : "webm"}`, file);
-    offer("save-receipt", `facefare-receipt-${id}.json`, receiptFile(id, clip, s, paid, sent.hash));
+    offer("save-receipt", `facefare-receipt-${id}.json`, receiptFile(id, clip, signature, s, paid, hash));
     meter(clip.seconds, s.rate, "Paid");
     loadReceipts().catch(() => undefined);
     return `Paid ${formatXlm(paid)} XLM. Save the clip, then choose it in the checker below.`;
@@ -280,12 +294,14 @@ async function background(r: Receipt): Promise<string> {
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** A receipt the video maker can keep next to the clip. */
-function receiptFile(id: number, clip: Clip, s: Session, paid: bigint, tx: string): Blob {
+function receiptFile(id: number, clip: Clip, signature: Uint8Array, s: Session, paid: bigint, tx: string | null): Blob {
   const receipt = {
     notice: `AI-generated. Licensed likeness, FaceFare receipt #${id}.`,
     network: deployment.network,
     contract: deployment.contractId,
     receipt: id,
+    permit: s.permit,
+    tool: s.tool.id,
     face: s.face,
     use: s.usage,
     brand: s.campaign?.brand,
@@ -294,7 +310,10 @@ function receiptFile(id: number, clip: Clip, s: Session, paid: bigint, tx: strin
     seconds: clip.seconds,
     paidXlm: formatXlm(paid),
     sha256: hex(clip.sha256),
-    transaction: txUrl(tx),
+    look: clip.look.toString(),
+    transaction: tx && txUrl(tx),
+    toolPublicKey: hex(s.tool.key.publicKey),
+    mlDsa65Signature: hex(signature),
   };
   return new Blob([`${JSON.stringify(receipt, null, 2)}\n`], { type: "application/json" });
 }
