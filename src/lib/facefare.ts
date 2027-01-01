@@ -18,6 +18,8 @@ const REASONS: Record<number, string> = {
   9: "This clip has already been paid for",
   10: "Amount must be above zero",
   11: "The owner has not approved this video tool",
+  12: "The owner has not approved this campaign yet",
+  13: "Name a brand and a country, 64 characters at most each",
 };
 
 export class Refused extends Error {
@@ -40,6 +42,13 @@ export interface Face extends Terms {
   label: string;
   active: boolean;
 }
+/** The one job a permit is for. Brand and country are public on Stellar. */
+export interface Campaign {
+  brand: string;
+  country: string;
+  /** SHA-256 of the script. The words themselves are never sent. */
+  script: Uint8Array;
+}
 export interface Permit {
   buyer: string;
   face: number;
@@ -48,6 +57,8 @@ export interface Permit {
   rate: bigint;
   secondsLeft: number;
   secondsUsed: number;
+  campaign: Campaign;
+  approved: boolean;
 }
 export interface Receipt {
   id: number;
@@ -91,14 +102,15 @@ export class FaceFare {
     this.send<number>("list_face", { owner, label, terms: rawTerms(terms) });
   setConsent = (face: number, active: boolean) =>
     this.send<void>("set_consent", { face, active });
+  approvePermit = (permit: number) => this.send<void>("approve_permit", { permit });
 
   // Video tool
   registerTool = (owner: string, name: string, key: ToolKey) =>
     this.send<number>("register_tool", { owner, name, key: key.publicKey });
 
   // Buyer
-  buyPermit = (buyer: string, face: number, tool: number, usage: UsageName, seconds: number) =>
-    this.send<number>("buy_permit", { buyer, face, tool, usage: tag(usage), seconds });
+  buyPermit = (buyer: string, face: number, tool: number, usage: UsageName, seconds: number, campaign: Campaign) =>
+    this.send<number>("buy_permit", { buyer, face, tool, usage: tag(usage), seconds, campaign });
   settle = (permit: number, clip: Clip, signature: Uint8Array) =>
     this.send<number>("settle", { permit, clip: rawClip(clip), signature: signature });
   refund = (permit: number) => this.send<bigint>("refund", { permit });
@@ -141,6 +153,8 @@ export class FaceFare {
       rate: p.rate,
       secondsLeft: p.seconds_left,
       secondsUsed: p.seconds_used,
+      campaign: { ...p.campaign, script: new Uint8Array(p.campaign.script) },
+      approved: p.approved,
     };
   }
   async receipt(id: number): Promise<Receipt | null> {

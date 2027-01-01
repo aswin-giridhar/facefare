@@ -19,7 +19,7 @@
         <img src="/art/hero.webp" alt="Studio portrait of Mira, a fictional performer made with AI" width="1920" height="1088" />
         <div class="cover-copy">
           <h1>Your face, by the second.</h1>
-          <p>AI can put anyone on screen. Video tools that use FaceFare ask first and pay you by the second, and you can switch your face off whenever you choose.</p>
+          <p>AI can put anyone on screen. Video tools that use FaceFare need your approval for each campaign and pay you by the second. You can switch your face off whenever you choose.</p>
           <a class="button fare" href="#studio">Run the meter</a>
         </div>
         <p class="credit">Mira is not a real person. Her portrait was made with AI.</p>
@@ -60,6 +60,12 @@
                 <button id="list" disabled>Publish terms</button>
                 <button id="consent" type="button" class="stop" disabled>Switch my face off</button>
               </div>
+              <div id="request" class="request" role="group" aria-labelledby="request-title" hidden>
+                <h4 id="request-title">A campaign wants her face</h4>
+                <p id="request-text"></p>
+                <p id="request-state"></p>
+                <button id="approve" type="button" disabled>Approve this campaign</button>
+              </div>
               <p class="tally">Mira has earned <b id="earned">0</b> XLM</p>
             </form>
 
@@ -72,6 +78,11 @@
                 <label><input type="radio" name="usage" value="Social" /><img src="/art/social.webp" alt="" width="320" height="180" /><span>Social</span></label>
                 <label><input type="radio" name="usage" value="Politics" /><i>No scene</i><span>Politics</span></label>
               </fieldset>
+              <div class="pair">
+                <label>Brand <input id="brand" type="text" maxlength="40" value="Example Perfume" required /></label>
+                <label>Country <input id="country" type="text" maxlength="40" value="France" required /></label>
+              </div>
+              <label>Script, kept private <textarea id="script" rows="2" maxlength="400" required>Golden hour. One spray, and out of the door.</textarea></label>
               <div class="pair">
                 <label>Seconds to lock in <input id="buy-secs" type="number" min="1" max="60" value="12" required /></label>
                 <label>Clip length <input id="clip-secs" type="number" min="2" max="15" value="4" required /></label>

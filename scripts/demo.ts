@@ -1,7 +1,7 @@
 /** The whole story on testnet with throwaway accounts: npm run demo */
 import { randomBytes } from "node:crypto";
 import deployment from "../src/deployment.json" with { type: "json" };
-import { FaceFare, Refused, newFundedKey } from "../src/lib/facefare";
+import { type Campaign, FaceFare, Refused, newFundedKey } from "../src/lib/facefare";
 import { UNITS, contractUrl, formatXlm, txUrl } from "../src/lib/network";
 import { type Clip, newToolKey, sha256 } from "../src/lib/receipt";
 
@@ -49,12 +49,25 @@ const face = await owner.listFace(ownerKey.publicKey(), "Mira (fictional)", {
 });
 say(`Face #${face.value}`, face.hash);
 
-step("3. A buyer locks 20 seconds for an ad");
-await mustFail("politics", () => buyer.buyPermit(buyerKey.publicKey(), face.value, tool.value, "Politics", 20), 6);
-const permit = await buyer.buyPermit(buyerKey.publicKey(), face.value, tool.value, "Ads", 20);
+step("3. A buyer describes one campaign and locks 20 seconds for it");
+const campaign: Campaign = {
+  brand: "Example Perfume",
+  country: "France",
+  script: await sha256(new TextEncoder().encode("Golden hour. One spray, and out of the door.")),
+};
+await mustFail("politics", () => buyer.buyPermit(buyerKey.publicKey(), face.value, tool.value, "Politics", 20, campaign), 6);
+const permit = await buyer.buyPermit(buyerKey.publicKey(), face.value, tool.value, "Ads", 20, campaign);
 say(`Permit #${permit.value}, 10 XLM locked`, permit.hash);
 
-step("4. The tool makes a 6 second clip, signs the receipt, and the buyer pays");
+step("4. Nothing can be made until the face owner approves the campaign");
+if (!(await studio.whyRefused(permit.value, 6))) throw new Error("The tool should have been told to wait");
+const early = await makeClip(6);
+const earlySignature = await studio.signClip(permit.value, early, toolKey);
+await mustFail("a clip before approval", () => buyer.settle(permit.value, early, earlySignature), 12);
+const yes = await owner.approvePermit(permit.value);
+say(`Approved: ${campaign.brand}, ${campaign.country}`, yes.hash);
+
+step("5. The tool makes a 6 second clip, signs the receipt, and the buyer pays");
 if ((await studio.whyRefused(permit.value, 6)) !== null) throw new Error("The tool should be allowed to make this clip");
 say("The tool asked first: allowed");
 const clip = await makeClip(6);
@@ -65,12 +78,12 @@ const saved = await buyer.receipt(receipt.value);
 if (!saved || saved.paid !== 3n * UNITS) throw new Error("The receipt does not show 3 XLM");
 say(`Receipt #${receipt.value}: ${formatXlm(saved.paid)} XLM went to the face owner`, receipt.hash);
 
-step("5. Anyone can look the file up");
+step("6. Anyone can look the file up");
 const found = await buyer.findClip(tool.value, clip.sha256);
 if (found !== receipt.value) throw new Error("The clip was not found");
 say(`This file matches receipt #${found}`);
 
-step("6. The owner withdraws consent");
+step("7. The owner withdraws consent");
 const off = await owner.setConsent(face.value, false);
 say("Face switched off", off.hash);
 const reason = await studio.whyRefused(permit.value, 4);
@@ -80,7 +93,7 @@ const next = await makeClip(4);
 const nextSignature = await studio.signClip(permit.value, next, toolKey);
 await mustFail("another clip", () => buyer.settle(permit.value, next, nextSignature), 4);
 
-step("7. The buyer takes back the unused 14 seconds");
+step("8. The buyer takes back the unused 14 seconds");
 const back = await buyer.refund(permit.value);
 if (back.value !== 7n * UNITS) throw new Error("The refund is not 7 XLM");
 say(`${formatXlm(back.value)} XLM returned`, back.hash);

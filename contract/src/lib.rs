@@ -26,6 +26,9 @@ pub const RECEIPT_CONTEXT: &[u8] = b"facefare-receipt-v1";
 const TTL_LOW: u32 = 30 * 17_280;
 const TTL_HIGH: u32 = 90 * 17_280;
 
+/// Longest brand or country, in bytes.
+const MAX_NAME: u32 = 64;
+
 #[contract]
 pub struct FaceFare;
 
@@ -67,6 +70,19 @@ impl FaceFare {
         ConsentChanged { face, active }.publish(&env);
     }
 
+    /// Approve the campaign a permit describes. Until then no clip can be made
+    /// or paid for under it, and the buyer can still take the money back.
+    pub fn approve_permit(env: Env, permit: u32) {
+        let mut p = load_permit(&env, permit);
+        load_face(&env, p.face).owner.require_auth();
+        if p.seconds_left == 0 {
+            panic_with_error!(&env, Error::NothingLeft);
+        }
+        p.approved = true;
+        put(&env, &Key::Permit(permit), &p);
+        CampaignApproved { face: p.face, permit }.publish(&env);
+    }
+
     // ---- Video tool -------------------------------------------------------
 
     /// Register a video tool and the ML-DSA-65 key it signs receipts with.
@@ -79,7 +95,8 @@ impl FaceFare {
 
     // ---- Buyer ------------------------------------------------------------
 
-    /// Lock the full fare for `seconds` of one kind of use by one tool.
+    /// Lock the full fare for `seconds` of one campaign, made by one tool. The
+    /// face owner must then approve the campaign.
     pub fn buy_permit(
         env: Env,
         buyer: Address,
@@ -87,6 +104,7 @@ impl FaceFare {
         tool: u32,
         usage: Usage,
         seconds: u32,
+        campaign: Campaign,
     ) -> u32 {
         buyer.require_auth();
         let f = load_face(&env, face);
@@ -96,6 +114,9 @@ impl FaceFare {
         if seconds == 0 {
             panic_with_error!(&env, Error::BadAmount);
         }
+        if [&campaign.brand, &campaign.country].iter().any(|s| s.is_empty() || s.len() > MAX_NAME) {
+            panic_with_error!(&env, Error::BadCampaign);
+        }
         if let Some(e) = refusal(&env, &f, tool, &usage) {
             panic_with_error!(&env, e);
         }
@@ -103,7 +124,9 @@ impl FaceFare {
         let total = cost(&env, rate, seconds);
         token(&env).transfer(&buyer, &env.current_contract_address(), &total);
         let id = next_id(&env, Counter::Permits);
-        let permit = Permit { buyer, face, tool, usage, rate, seconds_left: seconds, seconds_used: 0 };
+        let permit = Permit {
+            buyer, face, tool, usage, rate, seconds_left: seconds, seconds_used: 0, campaign, approved: false,
+        };
         put(&env, &Key::Permit(id), &permit);
         PermitBought { permit: id, face, seconds }.publish(&env);
         id
@@ -235,6 +258,9 @@ fn clip_refusal(env: &Env, p: &Permit, seconds: u32) -> Option<Error> {
     let f = load_face(env, p.face);
     if let Some(e) = refusal(env, &f, p.tool, &p.usage) {
         return Some(e);
+    }
+    if !p.approved {
+        return Some(Error::AwaitingApproval);
     }
     if seconds == 0 {
         return Some(Error::BadAmount);

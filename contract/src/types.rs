@@ -20,6 +20,10 @@ pub enum Error {
     BadAmount = 10,
     /// The owner has not approved this video tool.
     ToolNotApproved = 11,
+    /// The owner has not approved this campaign yet.
+    AwaitingApproval = 12,
+    /// The brand or country is empty or too long.
+    BadCampaign = 13,
 }
 
 #[contracttype]
@@ -61,6 +65,16 @@ pub struct Tool {
     pub key: BytesN<1952>,
 }
 
+/// The one job a permit is for. Brand and country are public.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Campaign {
+    pub brand: String,
+    pub country: String,
+    /// SHA-256 of the script, so the words themselves stay off chain.
+    pub script: BytesN<32>,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Permit {
@@ -71,6 +85,9 @@ pub struct Permit {
     pub rate: i128,
     pub seconds_left: u32,
     pub seconds_used: u32,
+    pub campaign: Campaign,
+    /// Set by the face owner, for this campaign only.
+    pub approved: bool,
 }
 
 /// What the tool made.
@@ -136,6 +153,13 @@ pub struct PermitBought {
     pub face: u32,
     pub permit: u32,
     pub seconds: u32,
+}
+
+#[contractevent]
+pub struct CampaignApproved {
+    #[topic]
+    pub face: u32,
+    pub permit: u32,
 }
 
 #[contractevent]

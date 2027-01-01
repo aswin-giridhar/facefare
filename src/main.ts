@@ -4,7 +4,7 @@ import "./style.css";
 import type { Keypair } from "@stellar/stellar-sdk";
 import { distance, lookOf, looksNearMiddle } from "./lib/look";
 import deployment from "./deployment.json";
-import { FaceFare, type Receipt, type Sent, type UsageName, newFundedKey } from "./lib/facefare";
+import { type Campaign, FaceFare, type Receipt, type Sent, type UsageName, newFundedKey } from "./lib/facefare";
 import { UNITS, contractUrl, formatXlm, txUrl } from "./lib/network";
 import { type Clip, type ToolKey, newToolKey, sha256 } from "./lib/receipt";
 import { STILL_SHOT, drawFrame, recordClip, still } from "./studio";
@@ -20,6 +20,8 @@ interface Session {
   face: number | null;
   consent: boolean;
   permit: number | null;
+  campaign: Campaign | null;
+  approved: boolean;
   left: number;
   rate: bigint;
   usage: UsageName;
@@ -29,6 +31,7 @@ interface Session {
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (id: string) => $<HTMLButtonElement>(id);
+const text = (id: string) => $<HTMLInputElement>(id).value.trim();
 const number = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
 const stage = $<HTMLCanvasElement>("stage");
 const usage = () => document.querySelector<HTMLInputElement>("input[name=usage]:checked")!.value as UsageName;
@@ -60,11 +63,13 @@ function refresh() {
   on("list", s && s.face === null);
   for (const i of document.querySelectorAll<HTMLInputElement>("#owner input")) i.disabled = !!s?.face;
   on("consent", s?.face);
+  on("approve", s?.permit && !s.approved);
   on("buy", s?.face && s.left === 0 && !s.pending);
   on("make", s?.permit && s.left > 0 && !s.pending);
   on("pay", s?.pending);
   on("refund", s?.permit && s.left > 0);
   $("lock").hidden = !s?.pending;
+  $("request").hidden = !s?.campaign;
   if (!s) return;
   $("earned").textContent = formatXlm(s.earned);
   $("left").textContent = String(s.left);
@@ -113,7 +118,7 @@ async function start() {
       owner: { key: ownerKey, app: owner },
       buyer: { key: buyerKey, app: buyer },
       tool: { id, key },
-      face: null, consent: true, permit: null, left: 0, rate: 0n, usage: "Ads", earned: 0n, pending: null,
+      face: null, consent: true, permit: null, campaign: null, approved: false, left: 0, rate: 0n, usage: "Ads", earned: 0n, pending: null,
     };
     button("start").hidden = true;
     $("price").focus({ preventScroll: true });
@@ -141,7 +146,7 @@ $("owner").addEventListener("submit", (event) => {
       tools: [s.tool.id],
     });
     s.face = log("Face listed.", sent);
-    return "Your terms are public for 30 days. Now lock a fare as the video maker.";
+    return "Your terms are public for 30 days. Now describe a campaign as the video maker and lock the fare.";
   });
 });
 
@@ -154,17 +159,34 @@ $("consent").addEventListener("click", () =>
   }),
 );
 
+$("approve").addEventListener("click", () =>
+  step("Approving this campaign…", async (s) => {
+    log(`Campaign approved: ${s.campaign!.brand}, ${s.campaign!.country}.`, await s.owner.app.approvePermit(s.permit!));
+    s.approved = true;
+    $("request-state").textContent = "Approved, for this campaign only.";
+    return "Mira has approved this campaign. The video tool can now make a clip.";
+  }),
+);
+
 $("buyer").addEventListener("submit", (event) => {
   event.preventDefault();
   void step("Locking the fare…", async (s) => {
     const seconds = number("buy-secs");
+    const campaign = {
+      brand: text("brand"),
+      country: text("country"),
+      script: await sha256(new TextEncoder().encode(text("script"))),
+    };
     s.usage = usage();
-    const sent = await s.buyer.app.buyPermit(s.buyer.key.publicKey(), s.face!, s.tool.id, s.usage, seconds);
-    s.permit = log(`${seconds} seconds locked for ${s.usage.toLowerCase()}.`, sent);
+    const sent = await s.buyer.app.buyPermit(s.buyer.key.publicKey(), s.face!, s.tool.id, s.usage, seconds, campaign);
+    s.permit = log(`${seconds} seconds locked for ${campaign.brand}.`, sent);
+    Object.assign(s, { campaign, approved: false });
+    $("request-text").textContent = `${campaign.brand}, ${campaign.country}. ${s.usage}, ${seconds} seconds. Script: “${text("script")}”`;
+    $("request-state").textContent = "Waiting for Mira. No clip can be made yet.";
     const permit = await s.buyer.app.permit(s.permit);
     s.left = permit.secondsLeft;
     s.rate = permit.rate;
-    return "The fare is locked in the contract. Now make a clip.";
+    return "The fare is locked. Mira must approve this campaign before any clip is made.";
   });
 });
 
@@ -206,7 +228,7 @@ $("pay").addEventListener("click", () =>
 $("refund").addEventListener("click", () =>
   step("Refunding unused seconds…", async (s) => {
     const back = log("Unused seconds refunded.", await s.buyer.app.refund(s.permit!));
-    Object.assign(s, { left: 0, permit: null, pending: null });
+    Object.assign(s, { left: 0, permit: null, campaign: null, approved: false, pending: null });
     showIdle(s);
     return `${formatXlm(back)} XLM came back to the video maker.`;
   }),
@@ -244,15 +266,18 @@ const receiptLine = (r: Receipt) =>
 
 /** Anyone can list a face, so always show who was paid, and where consent stands now. */
 async function background(r: Receipt): Promise<string> {
-  const face = await (await reader()).face(r.face);
+  const app = await reader();
+  const [face, { campaign }] = await Promise.all([app.face(r.face), app.permit(r.permit)]);
   const day = new Date(r.at * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
   const now = !face.active
     ? "Consent is switched off now, but it was on when this clip was paid for."
     : face.expiresAt * 1000 <= Date.now()
       ? "The terms have since expired."
       : "The face is still for hire.";
-  return ` Paid on ${day} to ${face.owner.slice(0, 6)}…${face.owner.slice(-4)}, who listed face ${r.face} as "${face.label}". ${now} FaceFare has not checked that they own this face.`;
+  return ` Approved for ${campaign.brand}, ${campaign.country}. Paid on ${day} to ${face.owner.slice(0, 6)}…${face.owner.slice(-4)}, who listed face ${r.face} as "${face.label}". ${now} FaceFare has not checked that they own this face.`;
 }
+
+const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** A receipt the video maker can keep next to the clip. */
 function receiptFile(id: number, clip: Clip, s: Session, paid: bigint, tx: string): Blob {
@@ -263,9 +288,12 @@ function receiptFile(id: number, clip: Clip, s: Session, paid: bigint, tx: strin
     receipt: id,
     face: s.face,
     use: s.usage,
+    brand: s.campaign?.brand,
+    country: s.campaign?.country,
+    scriptSha256: s.campaign && hex(s.campaign.script),
     seconds: clip.seconds,
     paidXlm: formatXlm(paid),
-    sha256: [...clip.sha256].map((b) => b.toString(16).padStart(2, "0")).join(""),
+    sha256: hex(clip.sha256),
     transaction: txUrl(tx),
   };
   return new Blob([`${JSON.stringify(receipt, null, 2)}\n`], { type: "application/json" });

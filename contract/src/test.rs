@@ -60,9 +60,23 @@ fn clip(env: &Env, n: u8, seconds: u32) -> Clip {
     Clip { sha256: BytesN::from_array(env, &[n; 32]), look: 0xABCD, seconds }
 }
 
+fn campaign(env: &Env) -> Campaign {
+    Campaign {
+        brand: String::from_str(env, "Example Perfume"),
+        country: String::from_str(env, "France"),
+        script: BytesN::from_array(env, &[5; 32]),
+    }
+}
+
 impl World<'_> {
+    /// Bought, but the owner has not approved the campaign.
+    fn request(&self, seconds: u32) -> u32 {
+        self.app.buy_permit(&self.buyer, &self.face, &self.tool, &Usage::Ads, &seconds, &campaign(&self.env))
+    }
     fn permit(&self, seconds: u32) -> u32 {
-        self.app.buy_permit(&self.buyer, &self.face, &self.tool, &Usage::Ads, &seconds)
+        let p = self.request(seconds);
+        self.app.approve_permit(&p);
+        p
     }
     fn sign(&self, k: &SigningKey<MlDsa65>, permit: u32, c: &Clip) -> BytesN<3309> {
         let m: std::vec::Vec<u8> = self.app.receipt_message(&permit, c).iter().collect();
@@ -99,7 +113,7 @@ fn pays_per_second_then_refunds_the_rest() {
 #[test]
 fn refuses_a_use_the_owner_did_not_allow() {
     let w = world();
-    let r = w.app.try_buy_permit(&w.buyer, &w.face, &w.tool, &Usage::Politics, &5);
+    let r = w.app.try_buy_permit(&w.buyer, &w.face, &w.tool, &Usage::Politics, &5, &campaign(&w.env));
     assert_eq!(r, Err(Ok(Error::UseNotAllowed.into())));
     assert_eq!(w.held(), 0);
 }
@@ -109,7 +123,7 @@ fn a_buyer_cannot_bring_a_tool_the_owner_did_not_approve() {
     let w = world();
     let name = String::from_str(&w.env, "Buyer's own tool");
     let mine = w.app.register_tool(&w.buyer, &name, &public(&w.env, &key(9)));
-    let r = w.app.try_buy_permit(&w.buyer, &w.face, &mine, &Usage::Ads, &5);
+    let r = w.app.try_buy_permit(&w.buyer, &w.face, &mine, &Usage::Ads, &5, &campaign(&w.env));
     assert_eq!(r, Err(Ok(Error::ToolNotApproved.into())));
 }
 
@@ -122,7 +136,8 @@ fn a_rogue_tool_cannot_claim_another_tools_clip() {
     t.tools = vec![&w.env, bad];
     let fake = w.app.list_face(&rogue, &String::from_str(&w.env, "Fake"), &t);
     let c = clip(&w.env, 1, 3);
-    let q = w.app.buy_permit(&w.buyer, &fake, &bad, &Usage::Ads, &3);
+    let q = w.app.buy_permit(&w.buyer, &fake, &bad, &Usage::Ads, &3, &campaign(&w.env));
+    w.app.approve_permit(&q);
     w.app.settle(&q, &c, &w.sign(&key(9), q, &c));
 
     let p = w.permit(10);
@@ -212,4 +227,45 @@ fn settling_needs_the_buyer() {
     assert!(w.app.try_settle(&p, &c, &s).is_err());
     assert!(w.app.try_refund(&p).is_err());
     assert!(w.app.try_set_consent(&w.face, &false).is_err());
+}
+
+#[test]
+fn no_clip_until_the_owner_approves_the_campaign() {
+    let w = world();
+    let p = w.request(10);
+    assert_eq!(w.app.why_refused(&p, &3), Some(Error::AwaitingApproval as u32));
+    let c = clip(&w.env, 1, 3);
+    let s = w.sign(&w.tool_key, p, &c);
+    assert_eq!(w.app.try_settle(&p, &c, &s), Err(Ok(Error::AwaitingApproval.into())));
+
+    w.app.approve_permit(&p);
+    assert_eq!(w.env.auths()[0].0, w.owner);
+    assert_eq!(w.app.why_refused(&p, &3), None);
+    w.settle(p, &c);
+    // Approval covers one campaign only.
+    assert_eq!(w.app.why_refused(&w.request(10), &3), Some(Error::AwaitingApproval as u32));
+}
+
+#[test]
+fn an_unapproved_campaign_is_fully_refunded_and_then_closed() {
+    let w = world();
+    let p = w.request(10);
+    assert_eq!(w.app.refund(&p), 10 * RATE);
+    assert_eq!(w.money.balance(&w.buyer), START);
+    assert_eq!(w.app.try_approve_permit(&p), Err(Ok(Error::NothingLeft.into())));
+}
+
+#[test]
+fn a_campaign_must_name_a_brand_and_a_country() {
+    let w = world();
+    let empty = String::from_str(&w.env, "");
+    let long = String::from_str(&w.env, &"x".repeat(65));
+    for bad in [
+        Campaign { brand: empty.clone(), ..campaign(&w.env) },
+        Campaign { country: empty, ..campaign(&w.env) },
+        Campaign { brand: long, ..campaign(&w.env) },
+    ] {
+        let r = w.app.try_buy_permit(&w.buyer, &w.face, &w.tool, &Usage::Ads, &5, &bad);
+        assert_eq!(r, Err(Ok(Error::BadCampaign.into())));
+    }
 }
