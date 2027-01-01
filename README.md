@@ -4,15 +4,19 @@
 
 **A pay-per-second meter for using someone's face in AI video, on Stellar.**
 
-A performer sets a price per second and says which uses are allowed. A video maker describes one campaign (brand, country and script) and locks the fare. No clip can be paid for until the performer approves that campaign. The video tool asks the contract before it makes anything, and an approved tool releases each clip only after the performer has been paid. The performer can switch their face off at any time, and unused seconds can be refunded.
-
 **[Try it live](https://facefare.vercel.app)**, with no wallet and nothing to install.
 
 Built for Stellar Hacks: Full Orbit. It runs on **testnet only**, and XLM there has no cash value.
 
-## Who it is for
+## The problem
 
-Performers and the agencies that represent them, starting with commercial and voice talent who already license their image by the job. A licence on paper does not tell a video tool, or a viewer, whether a given clip is covered. FaceFare turns the licence into something a video tool can check in one call and anyone can look up later.
+AI can put anyone on screen. A performer's licence is usually a document, and a document cannot tell a video tool whether a clip is allowed, count the seconds used, or pay anyone. Performers need to approve each campaign, get paid for what is really used, and be able to stop.
+
+FaceFare is for performers and the agencies that represent them, starting with commercial and voice talent who already license their image by the job.
+
+## What FaceFare does
+
+A performer sets a price per second and says which uses are allowed. A video maker describes one campaign (brand, country and script) and locks the fare. No clip can be paid for until the performer approves that campaign. The video tool asks the contract before it makes anything, and an approved tool releases each clip only after the performer has been paid. The performer can switch their face off at any time, and unused seconds can be refunded.
 
 ## How to run
 
