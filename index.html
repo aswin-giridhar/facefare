@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FaceFare: the meter for your face</title>
+    <meta name="description" content="Set a price per second for your face in AI video. Get paid for every clip, and switch it off when you like. Runs on Stellar testnet." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23ffc629'/><path d='M9 25V7h14M9 16h10' stroke='%230b1038' stroke-width='4' fill='none'/></svg>" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <a class="brand" href="/">FaceFare</a>
+      <nav><a href="#studio">Studio</a><a href="#check">Check a clip</a><a id="contract" target="_blank" rel="noreferrer">Contract on Stellar</a></nav>
+    </header>
+
+    <main>
+      <section class="cover">
+        <img src="/art/hero.webp" alt="Studio portrait of Mira, a fictional performer made with AI" width="1920" height="1088" />
+        <div class="cover-copy">
+          <h1>Your face, by the second.</h1>
+          <p>AI can put anyone on screen. FaceFare makes it ask first and pay you for every second, and lets you switch your face off whenever you choose.</p>
+          <a class="button fare" href="#studio">Run the meter</a>
+        </div>
+        <p class="credit">Mira is not a real person. Her portrait was made with AI.</p>
+      </section>
+
+      <section class="studio" id="studio">
+        <div class="studio-head">
+          <h2>One clip, from consent to payment</h2>
+          <button id="start" class="fare">Start with test accounts</button>
+        </div>
+
+        <div class="floor">
+          <figure class="screen">
+            <div class="frame">
+              <canvas id="stage" width="640" height="360" role="img" aria-label="Preview of the clip"></canvas>
+              <div id="lock" hidden>Held back until Mira is paid</div>
+            </div>
+            <figcaption class="meter">
+              <div><span>Seconds</span><output id="m-secs">0.0</output></div>
+              <div><span>Fare in XLM</span><output id="m-fare">0.00</output></div>
+              <div><span>Status</span><output id="m-flag">For hire</output></div>
+            </figcaption>
+            <p id="status" role="status" aria-live="polite">You need no wallet. This makes three throwaway accounts on Stellar testnet, where XLM has no cash value.</p>
+          </figure>
+
+          <div class="desk">
+            <form id="owner">
+              <h3>Mira sets her terms</h3>
+              <label>Price per second, in XLM <input id="price" type="number" min="0.1" max="50" step="0.1" value="0.5" required /></label>
+              <fieldset class="checks">
+                <legend>Uses she allows</legend>
+                <label><input type="checkbox" name="use" value="Ads" checked /> Ads</label>
+                <label><input type="checkbox" name="use" value="Film" checked /> Film</label>
+                <label><input type="checkbox" name="use" value="Social" checked /> Social</label>
+                <label><input type="checkbox" name="use" value="Politics" /> Politics</label>
+              </fieldset>
+              <div class="row">
+                <button id="list" disabled>Publish terms</button>
+                <button id="consent" type="button" class="stop" disabled>Switch my face off</button>
+              </div>
+              <p class="tally">Mira has earned <b id="earned">0</b> XLM</p>
+            </form>
+
+            <form id="buyer">
+              <h3>A video maker hires her</h3>
+              <fieldset class="scenes">
+                <legend>What is the clip for?</legend>
+                <label><input type="radio" name="usage" value="Ads" checked /><img src="/art/ads.webp" alt="" width="320" height="180" /><span>Ad</span></label>
+                <label><input type="radio" name="usage" value="Film" /><img src="/art/film.webp" alt="" width="320" height="180" /><span>Film</span></label>
+                <label><input type="radio" name="usage" value="Social" /><img src="/art/social.webp" alt="" width="320" height="180" /><span>Social</span></label>
+                <label><input type="radio" name="usage" value="Politics" /><i>No scene</i><span>Politics</span></label>
+              </fieldset>
+              <div class="pair">
+                <label>Seconds to lock in <input id="buy-secs" type="number" min="1" max="60" value="12" required /></label>
+                <label>Clip length <input id="clip-secs" type="number" min="2" max="15" value="4" required /></label>
+              </div>
+              <div class="row">
+                <button id="buy" disabled>Lock the fare</button>
+                <button id="make" type="button" disabled>Make the clip</button>
+                <button id="pay" type="button" class="fare" disabled>Pay and release</button>
+              </div>
+              <div class="row">
+                <button id="refund" type="button" disabled>Refund unused seconds</button>
+                <a id="download" class="button" hidden>Save the clip</a>
+              </div>
+              <p class="tally">Paid seconds left: <b id="left">0</b></p>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="ledger" id="check">
+        <div>
+          <h2>Seen a clip? Check if it was paid for.</h2>
+          <p>The file stays in your browser. It is compared with the public receipts on Stellar, first byte for byte, then by how it looks.</p>
+          <label class="drop">Choose a video <input id="file" type="file" accept="video/*" /></label>
+          <p id="verdict" role="status" aria-live="polite"></p>
+        </div>
+        <div>
+          <h3>Latest paid clips</h3>
+          <ol id="receipts"><li>Loading from testnet…</li></ol>
+          <h3>Your transactions</h3>
+          <ol id="log"><li class="empty">Each step you take in the studio adds a public transaction here.</li></ol>
+        </div>
+      </section>
+
+      <section class="limits">
+        <h2>What it cannot do yet</h2>
+        <ul>
+          <li>The studio is simulated. It films prepared AI stills with a moving camera, and no AI video model runs here.</li>
+          <li>It cannot stop a video tool that never asks. Owners choose which tools to trust.</li>
+          <li>It does not prove that the person listing a face owns it.</li>
+          <li>A match by looks is a reason to look closer, not proof.</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

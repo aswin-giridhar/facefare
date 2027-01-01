@@ -1,0 +1,79 @@
+# FaceFare
+
+**A pay-per-second meter for using someone's face in AI video, on Stellar.**
+
+A performer sets a price per second and says which uses are allowed. A video maker locks the fare up front. The video tool asks the contract before it makes anything, and each clip is released only after the performer has been paid. The performer can switch their face off at any time, and unused seconds can be refunded.
+
+Built for Stellar Hacks: Full Orbit. It runs on **testnet only**, and XLM there has no cash value.
+
+## Who it is for
+
+Performers and the agencies that represent them, starting with commercial and voice talent who already license their image by the job. Today a licence is a PDF, and nobody can tell from a clip whether it was covered. FaceFare turns the licence into something a video tool can check in one call and anyone can look up later.
+
+## How to run
+
+You need [Node.js](https://nodejs.org) 22.12 or newer. You do not need a wallet, an API key, Rust or any environment variables.
+
+```sh
+npm ci
+npm run demo   # the whole story on testnet in the terminal, about a minute
+npm start      # the web page, at http://localhost:5173
+```
+
+`npm run demo` makes throwaway accounts, pays for a clip, and prints a link to every transaction. It also tries three things that must fail (a banned use, a receipt altered to say 1 second, and a clip after consent is withdrawn) and stops with an error if any of them succeeds.
+
+Other commands: `npm test` (needs internet for one testnet check), `npm run test:contract` (needs Rust 1.92), `npm run build`.
+
+## Check it on chain
+
+Contract: [`CBEVF6GMRQNLDXPBQ5JA4JMH6NVO7NWUZCCHOGBRPG746JVGPTMG5F6Q`](https://stellar.expert/explorer/testnet/contract/CBEVF6GMRQNLDXPBQ5JA4JMH6NVO7NWUZCCHOGBRPG746JVGPTMG5F6Q)
+
+| Step from a real run | Transaction |
+| --- | --- |
+| Lock 10 XLM for 20 seconds | [e6bb8ba5…](https://stellar.expert/explorer/testnet/tx/e6bb8ba55c940c80eee8264ead09e06b76f6d919c3982ea29e1b83fc0b17c412) |
+| Pay 3 XLM for a 6 second clip, with its ML-DSA receipt | [ca1d468c…](https://stellar.expert/explorer/testnet/tx/ca1d468ce5f5e741bd6897f5cf9cc0acf8ceae5ab86d8c4356b8a7276ae952e0) |
+| Withdraw consent | [feda9cbb…](https://stellar.expert/explorer/testnet/tx/feda9cbb269be9c5b5c83866f41c45cb0925c3c0bfd45759069115edb96eb89b) |
+| Refund 7 XLM for 14 unused seconds | [a08c6ce1…](https://stellar.expert/explorer/testnet/tx/a08c6ce1962e16145aea7744b5cc23e2a0665a7a6b5c24ed3e288aa9a03d9e65) |
+
+The deployed Wasm is [`contract/facefare.wasm`](contract/facefare.wasm), SHA-256 `0903dee5b3ea5ff1e0b1161f8e7d0e559f2d5ee33f9080f5630fbbade8f68a60`.
+
+## How it works
+
+1. **Terms.** `list_face` stores the price, allowed uses, longest clip, expiry date and the video tools the owner trusts.
+2. **Permit.** `buy_permit` locks the full fare and copies the price, so a later increase cannot touch it.
+3. **Ask first.** `why_refused` tells a tool, for free, whether a clip may be made and why not.
+4. **Receipt.** The tool signs the clip's hash, length and permit with **ML-DSA-65**, the post-quantum signature Stellar added in Protocol 30. Receipts may be needed as evidence many years from now.
+5. **Settle.** `settle` needs the buyer's approval and the tool's signature. It pays the owner and records the clip.
+6. **Look up.** Anyone can check a file by its exact hash, or by a 64-bit fingerprint of its middle frame that can survive re-encoding.
+
+Why both signatures? The tool alone cannot spend the buyer's money, and the buyer alone cannot under-report the seconds.
+
+## What is real and what is simulated
+
+| Real | Simulated or not proven |
+| --- | --- |
+| The contract, payments, refusals, refunds and receipts, all on testnet | The video tool. It moves a camera over prepared stills, and no AI video model runs |
+| ML-DSA-65 signing in the browser and checking on chain | Mira, who is a fictional performer |
+| Exact and similar-looking file matching | That whoever lists a face owns it. A real launch needs identity checks |
+
+Known limits:
+
+- A tool that never asks the contract cannot be stopped. Owners choose which tools to trust.
+- An approved tool must hold a clip back until it sees the receipt. The contract cannot enforce that.
+- Payment is settled per clip and priced by the second. It is not a live payment stream.
+- Only receipts are quantum-safe. Stellar accounts and payments use their normal signatures.
+- The page searches the latest 30 receipts. A similar-looking match is a hint, not proof.
+- The contract has not been audited.
+
+## Where things are
+
+- `contract/src/lib.rs`: the rules. `types.rs`: stored data and errors. `test.rs`: contract tests.
+- `src/lib/`: a small client that any video tool could reuse. `receipt.ts` builds and signs receipts, `look.ts` makes fingerprints.
+- `src/main.ts` and `src/studio.ts`: the web page and the simulated video tool.
+- `scripts/demo.ts` and `scripts/deploy.ts`: the testnet demo and the deployment.
+
+To deploy your own copy: `stellar contract build --manifest-path contract/Cargo.toml --out-dir contract`, then `npx tsx scripts/deploy.ts`.
+
+## Licence and credits
+
+MIT licence.

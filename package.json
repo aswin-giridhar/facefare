@@ -1,0 +1,30 @@
+{
+  "name": "facefare",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "vite --open",
+    "build": "tsc --noEmit && vite build",
+    "demo": "tsx scripts/demo.ts",
+    "test": "vitest run",
+    "test:contract": "cargo test --manifest-path contract/Cargo.toml"
+  },
+  "dependencies": {
+    "@fontsource-variable/bodoni-moda": "^6.0.2",
+    "@fontsource-variable/hanken-grotesk": "^6.0.2",
+    "@noble/post-quantum": "^0.8.2",
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
